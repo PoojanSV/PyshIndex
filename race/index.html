@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Stickshift</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;background:#05070d;overflow:hidden;font-family:system-ui,sans-serif}
+canvas{display:block;width:100vw;height:100vh}#h{position:fixed;inset:0;pointer-events:none}
+code,kbd{background:#1a2232;padding:1px 6px;border-radius:4px;font-family:inherit;font-size:.92em}
+small{color:#8a97ab}
+/* engine on/off switch (in-game) */
+#eng{position:fixed;left:calc(50% + 52px);bottom:30px;display:none;align-items:center;gap:10px;background:rgba(8,10,16,.75);color:#9ab;border:1px solid #2a3550;border-radius:999px;padding:8px 14px 8px 10px;font:700 12px system-ui;letter-spacing:.08em;cursor:pointer;z-index:3}
+#eng .sw{width:38px;height:20px;border-radius:10px;background:#333b4d;position:relative;transition:.15s}
+#eng .sw i{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#aab;transition:.15s}
+#eng.on .sw{background:#1f8f55}#eng.on .sw i{left:20px;background:#fff}#eng.st .sw{background:#b8861b}#eng.st .sw i{left:11px;background:#fff}
+#eng small{min-width:36px;text-align:left;color:#cfd8e6}#eng.on small{color:#3ddc84}#eng.st small{color:#ffb347}
+/* menus */
+#menu{position:fixed;inset:0;display:none;color:#dfe7f3;z-index:5;background:linear-gradient(90deg,rgba(3,5,12,.95) 0,rgba(3,5,12,.8) 34%,rgba(3,5,12,.18) 62%,rgba(3,5,12,0) 100%)}
+#menu.on{display:block}
+.panel{position:absolute;left:0;top:0;bottom:0;width:min(450px,100vw);box-sizing:border-box;padding:34px 34px 28px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.panel[hidden]{display:none}
+.panel h1{margin:0;letter-spacing:.22em;font-size:34px}.panel h2{margin:0 0 4px;letter-spacing:.14em;font-size:20px}
+.sub{margin:0 0 14px;color:#8fd;font-weight:600}
+.mi{font:600 16px system-ui;text-align:left;color:#dfe7f3;background:rgba(26,34,50,.82);border:1px solid #2a3550;border-radius:10px;padding:12px 16px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.mi:hover,.mi:focus{outline:none;border-color:#ff5b3a;background:rgba(255,91,58,.17)}
+.mi.primary{background:#ff5b3a;border-color:#ff5b3a;color:#fff}.mi.primary:hover,.mi.primary:focus{background:#ff7656}
+.mi b{color:#8fd;font-weight:600}
+.gap{height:8px}.hint{font-size:12px;color:#8a97ab;margin-top:auto;padding-top:14px;line-height:1.5}
+.sec{margin:12px 0 0;font-size:12px;letter-spacing:.16em;color:#ff8a6b;font-weight:700}
+.row{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:8px 10px;border-radius:10px;font-size:14px;border:1px solid transparent}
+.row:focus-within,.row:hover{background:rgba(255,91,58,.12);border-color:#ff5b3a55}
+.row output{color:#8fd;font-weight:600}.row input{grid-column:1/3;width:100%;accent-color:#ff5b3a;margin:4px 0 0;background:none;border:none;padding:0}
+.row input:focus{outline:none}
+.st{display:grid;grid-template-columns:76px 1fr 78px;align-items:center;gap:8px;font-size:13px;color:#b9c4d6}
+.st i{height:6px;background:#1a2232;border-radius:3px;overflow:hidden}.st u{display:block;height:100%;background:#ff5b3a}.st em{font-style:normal;text-align:right;color:#dfe7f3}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:-1px;border:1px solid #fff5}
+.desc{font-size:14px;color:#b9c4d6;line-height:1.5;margin:2px 0 6px;min-height:42px}
+.ctl{font-size:13px;line-height:1.65;color:#c4cede;background:rgba(26,34,50,.6);border-radius:10px;padding:10px 14px}.ctl b{color:#ff8a6b}
+.rr{display:flex;justify-content:space-between;padding:9px 12px;background:rgba(26,34,50,.7);border-radius:8px;font-size:14px}.rr b{color:#8fd;font-variant-numeric:tabular-nums}
+</style></head><body>
+<canvas id="c"></canvas><canvas id="h"></canvas>
+
+<button id="eng" tabindex="-1" title="Engine on/off (E / gamepad A)"><span class="sw"><i></i></span><b>ENGINE</b><small>OFF</small></button>
+
+<div id="menu">
+<section id="p-main" class="panel">
+ <h1>STICKSHIFT</h1><p class="sub" id="m-car">Sport Coupe</p>
+ <button class="mi primary" data-act="play">▶ Start driving</button>
+ <button class="mi" data-go="garage">Choose car</button>
+ <button class="mi" data-go="settings">Settings</button>
+ <button class="mi" data-go="controls">Controls</button>
+ <button class="mi" data-go="records">Best laps</button>
+ <div class="hint">Click, ↑ ↓ + Enter, or gamepad D-pad + A.<br>Press Esc (or B on a pad) in game to pause.<br>Plug in a gamepad and press a button so the browser detects it.</div>
+</section>
+
+<section id="p-pause" class="panel" hidden>
+ <h2>PAUSED</h2><p class="sub" id="pz-car"></p>
+ <button class="mi primary" data-act="resume">▶ Resume</button>
+ <button class="mi" data-act="restart">Restart run</button>
+ <button class="mi" data-go="settings">Settings</button>
+ <button class="mi" data-go="controls">Controls</button>
+ <button class="mi" data-act="menu">Main menu</button>
+</section>
+
+<section id="p-garage" class="panel" hidden>
+ <h2>GARAGE</h2>
+ <button class="mi" data-opt="car" id="o-car">Car <b></b></button>
+ <button class="mi" data-opt="color" id="o-color">Paint <b></b></button>
+ <div class="desc" id="g-desc"></div>
+ <div id="g-stats" style="display:grid;gap:9px"></div>
+ <div class="gap"></div>
+ <button class="mi primary" data-act="select" id="b-select">Select this car</button>
+ <button class="mi" data-go="back">Back</button>
+ <div class="hint">← → to browse cars · each car has its own power, weight, gearing and grip.</div>
+</section>
+
+<section id="p-settings" class="panel" hidden>
+ <h2>SETTINGS</h2>
+ <div class="sec">AUDIO</div>
+ <label class="row">Master volume<output></output><input class="mi" type="range" data-k="master" data-f="p" min="0" max="1" step=".05"></label>
+ <label class="row">Engine volume<output></output><input class="mi" type="range" data-k="engine" data-f="p" min="0" max="1" step=".05"></label>
+ <label class="row">Effects volume<output></output><input class="mi" type="range" data-k="sfx" data-f="p" min="0" max="1" step=".05"></label>
+ <button class="mi" data-opt="shiftSnd">Gear shift sounds <b></b></button>
+ <div class="sec">DRIVING</div>
+ <label class="row">Steering sensitivity<output></output><input class="mi" type="range" data-k="steerSens" data-f="x" min=".5" max="1.5" step=".05"></label>
+ <label class="row">Stick deadzone<output></output><input class="mi" type="range" data-k="dead" data-f="p" min="0" max=".3" step=".02"></label>
+ <button class="mi" data-opt="clutch">Clutch <b></b></button>
+ <button class="mi" data-opt="engStart">Engine running at start <b></b></button>
+ <div class="sec">DISPLAY</div>
+ <button class="mi" data-opt="units">Speed units <b></b></button>
+ <button class="mi" data-opt="cam">Starting camera <b></b></button>
+ <button class="mi" data-opt="day">Starting time of day <b></b></button>
+ <div class="gap"></div>
+ <button class="mi primary" data-go="back">Back</button>
+</section>
+
+<section id="p-controls" class="panel" hidden>
+ <h2>CONTROLS</h2>
+ <div class="ctl"><b>Gamepad</b><br>Left stick: H-pattern (↖1 ↙2 ↑3 ↓4 ↗5 ↘R, the gear latches, sideways = neutral)<br>Right stick: steering · L2 clutch · R2 throttle · R1 brake · L1 high beam (hold)<br>A engine on/off · B pause · X day/night · Y camera · Back/Select clutch mode · Start restart</div>
+ <div class="ctl"><b>Keyboard</b><br>W throttle · S brake · A/D steer · Shift clutch<br><kbd>1</kbd>-<kbd>5</kbd> gears · <kbd>R</kbd> reverse · <kbd>N</kbd> neutral<br>E engine on/off · L high beam (hold) · V day/night · C camera · T clutch mode · P restart · Esc pause</div>
+ <div class="ctl"><b>Engine &amp; gears</b><br>Press the clutch fully before selecting a gear, or the box grinds. If you stall, the engine just cuts out and the gear stays where it is: clutch in, press E / A (or click the ENGINE switch) to restart in any gear.</div>
+ <div class="ctl"><b>Menus</b><br>Mouse, or ↑ ↓ ← → Enter Esc, or D-pad + A / B.</div>
+ <div class="gap"></div>
+ <button class="mi primary" data-go="back">Back</button>
+</section>
+
+<section id="p-records" class="panel" hidden>
+ <h2>BEST LAPS</h2><p class="sub">Saved in this browser</p>
+ <div id="r-list" style="display:grid;gap:8px"></div>
+ <div class="gap"></div>
+ <button class="mi" data-act="clearRec">Erase records</button>
+ <button class="mi primary" data-go="back">Back</button>
+</section>
+</div>
+
+<script src="three.min.js"></script><script src="track.js"></script><script src="cfg.js"></script><script src="input.js"></script><script src="physics.js"></script><script src="render.js"></script><script src="hud.js"></script><script src="menu.js"></script><script src="main.js"></script>
+</body></html>
