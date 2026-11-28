@@ -10,4 +10,7 @@ const mu=(x,y)=>{const d=dist(x,y);return d<W/2+.3?1.15:d<W/2+2?.95:.55}; // asp
 // trees: [x, y, scale]. Same seeded layout the renderer always used; physics collides with their trunks (radius .4*scale).
 let sd=7;const rnd=()=>(sd=sd*16807%2147483647)/2147483647,trees=[];
 for(let i=0;i<500;i++){const x=-330+rnd()*780,y=-180+rnd()*640,s=.7+rnd()*.9;if(dist(x,y)>14+2*s)trees.push([x,y,s])}
-return{pts,W,dist,mu,trees,start:{x:pts[0][0],y:pts[0][1],th:Math.atan2(pts[1][1]-pts[0][1],pts[1][0]-pts[0][0])}}})();
+// progress round the loop, 0..1 (0 = start line, increasing in driving direction): nearest centre-line segment + fraction along it
+function prog(x,y){let best=1e9,bp=0;for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],dx=b[0]-a[0],dy=b[1]-a[1];
+ let t=((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy);t=t<0?0:t>1?1:t;const d=Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy);if(d<best){best=d;bp=(i+t)/pts.length}}return bp}
+return{pts,W,dist,mu,trees,prog,start:{x:pts[0][0],y:pts[0][1],th:Math.atan2(pts[1][1]-pts[0][1],pts[1][0]-pts[0][0])}}})();

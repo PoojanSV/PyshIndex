@@ -49,7 +49,7 @@ function applyTime(){const ev=(a)=>lc(a[0],a[1],k),sy=-.25+.83*k,hz=1-Math.abs(2
  hemi.color.copy(ev(PAL.hemiS));hemi.groundColor.copy(ev(PAL.hemiG));hemi.intensity=.5+.2*k;
  moon.intensity=.3*(1-sst(0,.6,k));moon.position.copy(moonDir).multiplyScalar(100);sun.intensity=1.75*sst(.2,.85,k);sun.color.copy(sc);R.shadowMap.autoUpdate=sun.intensity>.02;
  under.intensity=.7*(1-k);hillFM.color.copy(ev(PAL.hillF)).lerp(hor,.25);hillNM.color.copy(ev(PAL.hillN)).lerp(hor,.12);
- stars.material.opacity=1-sst(0,.4,k);stars.visible=k<.45;cloudM.opacity=sst(.35,1,k)*.9;clouds.visible=k>.35;
+ stars.material.opacity=1-sst(0,.4,k);stars.visible=k<.45;cloudM.opacity=sst(.15,.8,k)*.9;clouds.visible=k>.15;cloudM.color.set(0xffffff).lerp(new THREE.Color(0xffa27a),hz*.75);
  gnd.material.color.setScalar(.6+.4*k);postW.emissiveIntensity=postR.emissiveIntensity=1-.85*k;envMats.forEach(m=>m[0].envMapIntensity=k*k*m[1]);kApplied=k}
 function sunFollow(x,z){const lz=sunDir,lx=T1.set(0,1,0).cross(lz).normalize(),ly=T2.copy(lz).cross(lx),t=T3.set(x,0,z),q=84/2048;
  sun.target.position.set(0,0,0).addScaledVector(lx,Math.round(t.dot(lx)/q)*q).addScaledVector(ly,Math.round(t.dot(ly)/q)*q).addScaledVector(lz,t.dot(lz));
@@ -85,9 +85,19 @@ const tl=Track.trees.map(t=>[t[0],1.5*t[2],t[1],t[2]]),tr=Track.trees.map(t=>[t[
 inst(new THREE.CylinderGeometry(.3,.4,3),M(0x4a3524,{roughness:1,metalness:0}),tl,true);
 inst(new THREE.ConeGeometry(2.2,5.4,8),M(0xffffff,{roughness:1,metalness:0}),tr,true,gcol);inst(new THREE.ConeGeometry(2.2,4.6,8),M(0xffffff,{roughness:1,metalness:0}),tr2,true,gcol);
 // car
+const mk=()=>{
 const carG=new THREE.Group(),body=new THREE.Group(),bodyM=M(0xc0392b,{roughness:.3,metalness:.6}),tailM=M(0x330000,{emissive:0x2a0404}),headM=M(0xfff6d8,{emissive:0xfff0c0});
 const box=(w,hh,d,m,x,y,z,par)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,hh,d),m);o.position.set(x,y,z);(par||body).add(o);return o};
-box(4.4,.62,1.86,bodyM,.1,.62,0);const glassM=M(0x10151c,{roughness:.1,metalness:.9}),cab=box(2.0,.6,1.55,glassM,-.25,1.2,0);const roof=box(1.3,.08,1.5,bodyM,-.3,1.53,0);
+box(4.4,.62,1.86,bodyM,.1,.62,0);
+// greenhouse: a box whose top face is pulled in (raked windscreen / rear window / sloped sides), body-coloured pillars + roof slab, trim details
+const glassM=M(0x10151c,{roughness:.1,metalness:.9}),trimM=M(0x15171b,{roughness:.6,metalness:.3}),cabG=new THREE.BoxGeometry(1,1,1);
+{const p=cabG.attributes.position;for(let i=0;i<p.count;i++)if(p.getY(i)>0){p.setX(i,p.getX(i)*.62-.1);p.setZ(i,p.getZ(i)*.88)}cabG.computeVertexNormals()}
+const cab=new THREE.Mesh(cabG,glassM);cab.scale.set(2.1,.6,1.6);cab.position.set(-.25,1.2,0);body.add(cab);
+const roof=box(1.32,.07,1.42,bodyM,-.46,1.515,0),pillars=[];
+for(const sz of[-1,1])for(const f of[[.8,.191],[-1.3,-1.111]]){const a=new V(f[0],.9,.8*sz),b=new V(f[1],1.5,.704*sz),d=new THREE.Vector3().subVectors(b,a),o=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,d.length(),6),bodyM);
+ o.position.copy(a).addScaledVector(d,.5);o.quaternion.setFromUnitVectors(new V(0,1,0),d.normalize());body.add(o);pillars.push(o)}
+box(.14,.2,1.8,trimM,2.28,.42,0);box(.14,.2,1.8,trimM,-2.12,.42,0);box(.06,.14,.9,trimM,2.31,.64,0);box(.14,.1,.22,bodyM,.45,1.02,.98);box(.14,.1,.22,bodyM,.45,1.02,-.98);
+for(const z of[-.55,.55]){const e=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.16,10).rotateZ(Math.PI/2),M(0x8a8f99,{roughness:.3,metalness:.9}));e.position.set(-2.2,.36,z);body.add(e)}
 box(.08,.18,.5,tailM,-2.1,.8,.6);box(.08,.18,.5,tailM,-2.1,.8,-.6);box(.08,.2,.4,headM,2.3,.75,.62);box(.08,.2,.4,headM,2.3,.75,-.62);
 const sw=new THREE.Group();sw.position.set(.7,1.0,.42);sw.add(new THREE.Mesh(new THREE.TorusGeometry(.17,.022,8,20).rotateY(Math.PI/2),M(0x111111)),new THREE.Mesh(new THREE.BoxGeometry(.02,.03,.32),M(0x111111)));body.add(sw);
 carG.add(body);scene.add(carG);
@@ -95,27 +105,51 @@ const tyreM=M(0x0a0a0b,{roughness:.9,metalness:0}),rimM=M(0xb8bcc4,{roughness:.3
 [[A,-.88,1],[A,.88,1],[-B,-.88,0],[-B,.88,0]].forEach(w=>{const piv=new THREE.Group(),spin=new THREE.Group();piv.position.set(w[0],.32,w[1]);
  spin.add(new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,.26,24).rotateX(Math.PI/2),tyreM),new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.28,12).rotateX(Math.PI/2),rimM),new THREE.Mesh(new THREE.BoxGeometry(.4,.05,.3),tyreM));
  piv.add(spin);carG.add(piv);wheels.push({piv,spin,f:w[2]})});
+carG.traverse(o=>{if(o.isMesh)o.castShadow=true});envMats.push([bodyM,.4],[glassM,1],[rimM,.8]);if(envTex)envMats.forEach(m=>{m[0].envMap=envTex});
+return{carG,body,bodyM,tailM,glassM,cab,roof,pillars,sw,wheels,rimM}};
+const PL=mk(),{carG,body,bodyM,tailM,glassM,cab,roof,pillars,sw,wheels,rimM}=PL;
+// opponent (multiplayer ghost): second car + its own headlights, hidden until a peer is connected
+const GH=mk();GH.carG.visible=false;GH.sw.visible=false;const gLights=[-.6,.6].map(z=>{const l=new THREE.SpotLight(0xfff2d0,0,55,.55,.5,1);l.position.set(2.2,.8,z);l.target.position.set(60,0,z);GH.carG.add(l,l.target);return l});
 const lights=[-.6,.6].map(z=>{const l=new THREE.SpotLight(0xfff2d0,2.4,55,.55,.5,1);l.position.set(2.2,.8,z);l.target.position.set(60,0,z);carG.add(l,l.target);return l});
 const under=new THREE.PointLight(0x8899cc,.7,14);under.position.set(0,3,0);carG.add(under);
-carG.traverse(o=>{if(o.isMesh)o.castShadow=true});envMats.push([bodyM,.4],[glassM,1],[rimM,.8]);if(envTex)envMats.forEach(m=>{m[0].envMap=envTex});
 // skid marks: ring buffer of ground quads
 const SN=3000,sp=new Float32Array(SN*12),sg=new THREE.BufferGeometry(),si=[];for(let i=0;i<SN;i++){const k=i*4;si.push(k,k+1,k+2,k,k+2,k+3)}
 sg.setAttribute('position',new THREE.BufferAttribute(sp,3));sg.setIndex(si);
 const sm=new THREE.Mesh(sg,new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-24}));sm.frustumCulled=false;scene.add(sm);let sk=0;
 function skid(x1,y1,x2,y2){const dx=x2-x1,dy=y2-y1,l=Math.hypot(dx,dy)||1,nx=-dy/l*.14,nz=dx/l*.14;
  sp.set([x1+nx,.07,y1+nz,x1-nx,.07,y1-nz,x2-nx,.07,y2-nz,x2+nx,.07,y2+nz],(sk++%SN)*12);sg.attributes.position.needsUpdate=true}
-const clear=()=>{sp.fill(0);sk=0;sg.attributes.position.needsUpdate=true};
+const clear=()=>{sp.fill(0);sk=0;sg.attributes.position.needsUpdate=true;if(typeof smk!=='undefined')smk.clear()};
 // per-car look: paint colour, slight body proportions, open-top roadster
-function setCar(s,ci){const pc=Cars.paints[ci%Cars.paints.length],b=s.body||[1,1,1],open=s.roof===false;bodyM.color.setHex(pc[1]);body.scale.set(b[0],b[1],b[2]);roof.visible=!open;cab.scale.y=open?.45:1;cab.position.y=open?1.035:1.2}
+function setCarOn(o,s,ci){const pc=Cars.paints[ci%Cars.paints.length],b=s.body||[1,1,1];o.open=s.roof===false;o.bodyM.color.setHex(pc[1]);o.body.scale.set(b[0],b[1],b[2]);o.roof.visible=!o.open;o.pillars.forEach(p=>p.visible=!o.open);o.cab.scale.y=o.open?.27:.6;o.cab.position.y=o.open?1.035:1.2}
+const setCar=(s,ci)=>setCarOn(PL,s,ci),setGhost=(s,ci)=>setCarOn(GH,s,ci);
+// opponent car: eased towards the last network packet (extrapolated by its velocity), wheels / brake lights from the packet
+const gs={x:0,y:0,th:0,fr:0,init:false};
+function ghost(p,dt){const g=GH.carG;if(!p){g.visible=false;gs.init=false;gLights.forEach(l=>l.intensity=0);return}
+ const age=Math.min(.25,(performance.now()-p.at)/1e3),ca=Math.cos(p.th),sa=Math.sin(p.th),tx=p.x+(p.vx*ca-p.vy*sa)*age,ty=p.y+(p.vx*sa+p.vy*ca)*age;
+ if(!gs.init||Math.hypot(tx-gs.x,ty-gs.y)>30){gs.x=tx;gs.y=ty;gs.th=p.th;gs.init=true}
+ const f=Math.min(1,dt*14);gs.x+=(tx-gs.x)*f;gs.y+=(ty-gs.y)*f;gs.th+=Math.atan2(Math.sin(p.th-gs.th),Math.cos(p.th-gs.th))*f;
+ g.visible=true;g.position.set(gs.x,0,gs.y);g.rotation.y=-gs.th;gs.fr-=p.vx/.32*dt;
+ GH.wheels.forEach(w=>{w.piv.rotation.y=w.f?-p.del:0;w.spin.rotation.z=gs.fr});GH.tailM.emissive.setHex(p.brk?0xff2a2a:0x2a0404);
+ gLights.forEach(l=>l.intensity=2.4*(1-sst(.35,.95,k)));GH.roof.visible=!GH.open;GH.pillars.forEach(q=>q.visible=!GH.open)}
+const _sv=new V();function toScreen(x,y,h){_sv.set(x,h,y).project(cam);return _sv.z>1?null:[(_sv.x+1)/2*innerWidth,(1-_sv.y)/2*innerHeight]}
+// tyre smoke / dust: pool of camera-facing soft sprites (grey on tarmac, tan on grass), tinted by the light level
+const smk=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,.7)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);
+ const tex=new THREE.CanvasTexture(c),n=220,ps=[];let i=0;
+ for(let j=0;j<n;j++){const m=new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,opacity:0}),sp=new THREE.Sprite(m);sp.visible=false;scene.add(sp);ps.push({sp,m,life:0,max:1,vx:0,vy:0,vz:0,s0:1,a:0,col:0xffffff})}
+ return{emit(x,y,vx,vy,col,size,alpha){const p=ps[i++%n];p.life=p.max=.9+Math.random()*.6;p.sp.position.set(x,.25,y);p.vx=vx+(Math.random()-.5)*.8;p.vz=vy+(Math.random()-.5)*.8;p.vy=.6+Math.random()*.6;p.s0=size;p.a=alpha;p.col=col;p.sp.visible=true},
+ clear(){ps.forEach(p=>{p.life=0;p.sp.visible=false})},
+ update(dt,bright){for(const p of ps){if(p.life<=0)continue;p.life-=dt;if(p.life<=0){p.sp.visible=false;continue}const t=1-p.life/p.max;
+  p.sp.position.x+=p.vx*dt;p.sp.position.z+=p.vz*dt;p.sp.position.y+=p.vy*dt*(1-t);p.vx*=1-dt*1.5;p.vz*=1-dt*1.5;
+  const s=p.s0*(1+2.2*t);p.sp.scale.set(s,s,1);p.m.opacity=p.a*(1-t)*(1-t);p.m.color.setHex(p.col).multiplyScalar(.2+.8*bright)}}}})();
 let camA=0,fr=0,rr=0,mA=2.4;
 function draw(c,S,dt){
- const tg=S.day?1:0;if(k<0)k=tg;else k+=Math.max(-dt/2,Math.min(dt/2,tg-k));if(k!==kApplied)applyTime();
+ const tg=+S.day||0;if(k<0)k=tg;else k+=Math.max(-dt/2,Math.min(dt/2,tg-k));if(k!==kApplied)applyTime();
  carG.position.set(c.x,0,c.y);carG.rotation.y=-c.th;
  body.rotation.z+=(.005*c.axf-body.rotation.z)*.15;body.rotation.x+=(-.006*c.vx*c.r-body.rotation.x)*.15;  // squat/dive + body roll
  fr-=c.vx/.32*dt;rr-=c.wr*dt;wheels.forEach(w=>{w.piv.rotation.y=w.f?-c.del:0;w.spin.rotation.z=w.f?fr:rr});
  tailM.emissive.setHex(S.brk>.1?0xff2a2a:0x2a0404);
- lights.forEach(l=>{l.intensity=S.dip?4*(1-.7*k):2.4*(1-k);l.distance=S.dip?150:55;l.angle=S.dip?.26:.55});
- sw.rotation.x=c.del*3;sw.visible=!!S.cockpit&&!S.menu;bodyM.roughness=S.cockpit&&!S.menu?.8:.3; // rougher paint in cockpit view: no sun glare on the bonnet
+ lights.forEach(l=>{l.intensity=S.dip?4*(1-.7*k):2.4*(1-sst(.35,.95,k));l.distance=S.dip?150:55;l.angle=S.dip?.26:.55});
+ sw.rotation.x=c.del*3;sw.visible=!!S.cockpit&&!S.menu;const cp0=!!S.cockpit&&!S.menu;bodyM.roughness=cp0?.8:.3;roof.visible=!PL.open&&!cp0;pillars.forEach(p=>p.visible=!PL.open&&!cp0); // rougher paint in cockpit view: no sun glare on the bonnet
  carG.updateMatrixWorld(true);
  if(S.menu){const gg=S.menuCam==='garage';mA+=dt*(gg?.5:.22);const r=gg?6.6:7.8,sh=2.4,cx=Math.cos(mA),cz=Math.sin(mA); // showroom orbit, car sits right of the menu panel
   cam.position.set(c.x+cx*r,gg?1.7:2.1,c.y+cz*r);cam.lookAt(c.x-cz*sh,.75,c.y+cx*sh);cam.fov=gg?38:42}
@@ -127,5 +161,5 @@ function draw(c,S,dt){
  // sky follows the camera; sun shadow follows the car
  const cp=cam.position;dome.position.copy(cp);stars.position.copy(cp);hillF.position.set(cp.x,0,cp.z);hillN.position.set(cp.x,0,cp.z);clouds.position.set(cp.x,0,cp.z);clouds.rotation.y+=dt*.004;
  if(sun.intensity>.02)sunFollow(c.x,c.y);
- R.render(scene,cam)}
-return{draw,skid,clear,setCar}})();
+ smk.update(dt,k);R.render(scene,cam)}
+return{draw,skid,clear,setCar,setGhost,ghost,toScreen,smoke:smk.emit,snapTime(v){k=v;applyTime()}}})();

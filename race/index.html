@@ -1,8 +1,10 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Stickshift</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#05070d">
 <style>
-html,body{margin:0;height:100%;background:#05070d;overflow:hidden;font-family:system-ui,sans-serif}
+html,body{margin:0;height:100%;background:#05070d;overflow:hidden;font-family:system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+input,textarea{-webkit-user-select:text;user-select:text}
 canvas{display:block;width:100vw;height:100vh}#h{position:fixed;inset:0;pointer-events:none}
 code,kbd{background:#1a2232;padding:1px 6px;border-radius:4px;font-family:inherit;font-size:.92em}
 small{color:#8a97ab}
@@ -34,7 +36,41 @@ small{color:#8a97ab}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:-1px;border:1px solid #fff5}
 .desc{font-size:14px;color:#b9c4d6;line-height:1.5;margin:2px 0 6px;min-height:42px}
 .ctl{font-size:13px;line-height:1.65;color:#c4cede;background:rgba(26,34,50,.6);border-radius:10px;padding:10px 14px}.ctl b{color:#ff8a6b}
+.mp textarea{width:100%;box-sizing:border-box;background:rgba(10,14,22,.9);color:#cfe;border:1px solid #2a3550;border-radius:8px;padding:8px;font:11px/1.35 ui-monospace,monospace;resize:none;word-break:break-all}
+.mp textarea:focus{outline:none;border-color:#ff5b3a}
 .rr{display:flex;justify-content:space-between;padding:9px 12px;background:rgba(26,34,50,.7);border-radius:8px;font-size:14px}.rr b{color:#8fd;font-variant-numeric:tabular-nums}
+
+/* touch controls (touch.js). 1u = 1% of min(height, width/1.55) */
+#touch{position:fixed;inset:0;display:none;z-index:4;pointer-events:none;--u:4px;font-family:system-ui,sans-serif}
+#touch .tc,#touch .tb,#eng.tb-eng{pointer-events:auto;touch-action:none}
+.tc{position:absolute;box-sizing:border-box;color:#dfe7f3;font-weight:800;letter-spacing:.08em}
+.strip{left:calc(var(--u)*3 + env(safe-area-inset-left));bottom:calc(var(--u)*4 + env(safe-area-inset-bottom));width:calc(var(--u)*60);height:calc(var(--u)*20);border-radius:999px;background:rgba(8,10,16,.55);border:2px solid rgba(255,255,255,.25);display:flex;justify-content:space-between;align-items:center;padding:0 calc(var(--u)*5);font-size:calc(var(--u)*6);color:rgba(255,255,255,.35);--sx:0}
+.strip .knob{position:absolute;top:50%;left:calc(50% + var(--sx)*(50% - var(--u)*9.5));width:calc(var(--u)*16);height:calc(var(--u)*16);margin:calc(var(--u)*-8) 0 0 calc(var(--u)*-8);border-radius:50%;background:rgba(255,91,58,.85);border:2px solid #fff8;box-shadow:0 2px 10px #0008}
+.shifter{left:calc(var(--u)*3 + env(safe-area-inset-left));bottom:calc(var(--u)*27 + env(safe-area-inset-bottom));width:calc(var(--u)*38);height:calc(var(--u)*34);border-radius:calc(var(--u)*4);background:rgba(8,10,16,.55);border:2px solid rgba(255,255,255,.2)}
+.shifter .gate{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:rgba(255,255,255,.28);stroke-width:2.5;stroke-linecap:round;pointer-events:none}
+.shifter .g{position:absolute;width:calc(var(--u)*11);height:calc(var(--u)*11);margin:calc(var(--u)*-5.5) 0 0 calc(var(--u)*-5.5);border-radius:50%;background:#222c3c;border:2px solid #fff4;display:flex;align-items:center;justify-content:center;font-size:calc(var(--u)*5);color:#fff}
+.shifter .g.n{width:calc(var(--u)*9);height:calc(var(--u)*9);margin:calc(var(--u)*-4.5) 0 0 calc(var(--u)*-4.5);font-size:calc(var(--u)*4);color:#9ab;background:#171d29}
+.shifter .g.req{background:#f5a623}.shifter .g.cur{background:#3ddc84;color:#04210f}
+.shifter .stk{position:absolute;width:calc(var(--u)*4);height:calc(var(--u)*4);margin:calc(var(--u)*-2) 0 0 calc(var(--u)*-2);border-radius:50%;background:#fff;pointer-events:none;box-shadow:0 0 6px #000a;transition:left .08s,top .08s}
+.pedal{bottom:calc(var(--u)*4 + env(safe-area-inset-bottom));border-radius:calc(var(--u)*4);background:rgba(8,10,16,.55);border:2px solid rgba(255,255,255,.25);overflow:hidden;display:flex;align-items:flex-end;justify-content:center;padding-bottom:calc(var(--u)*2.5);font-size:calc(var(--u)*3.4);--v:0}
+.pedal::before{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(var(--v)*100%);background:var(--c);opacity:.55;pointer-events:none}
+.pedal.on{border-color:#fff}.pedal b{position:relative;font-weight:800}
+.clu{--c:#4aa3ff;right:calc(var(--u)*48 + env(safe-area-inset-right));width:calc(var(--u)*18);height:calc(var(--u)*30)}
+.brk{--c:#ff5050;right:calc(var(--u)*26 + env(safe-area-inset-right));width:calc(var(--u)*20);height:calc(var(--u)*38)}
+.thr{--c:#3ddc84;right:calc(var(--u)*3 + env(safe-area-inset-right));width:calc(var(--u)*21);height:calc(var(--u)*48)}
+.top{left:calc(var(--u)*2 + env(safe-area-inset-left));top:calc(var(--u)*2 + env(safe-area-inset-top));display:flex;gap:calc(var(--u)*1.6);align-items:center;pointer-events:none}
+.tb{width:calc(var(--u)*9.5);height:calc(var(--u)*9.5);border-radius:calc(var(--u)*2.6);background:rgba(8,10,16,.6);border:2px solid rgba(255,255,255,.22);color:#dfe7f3;font:800 calc(var(--u)*2.7)/1 system-ui;letter-spacing:.04em;display:flex;align-items:center;justify-content:center}
+.tb[data-k=pause],.tb[data-k=reset]{font-size:calc(var(--u)*4)}
+.tb.on{background:#ff5b3a;border-color:#fff}.tb.night{color:#8fb4ff}
+.engslot{display:flex}
+#eng.tb-eng{position:static;display:flex;margin:0;padding:0 calc(var(--u)*2.6) 0 calc(var(--u)*2);height:calc(var(--u)*9.5);gap:calc(var(--u)*1.5);font-size:calc(var(--u)*2.5);border-width:2px}
+#eng.tb-eng .sw{width:calc(var(--u)*7);height:calc(var(--u)*3.8);border-radius:99px}#eng.tb-eng .sw i{width:calc(var(--u)*3);height:calc(var(--u)*3);top:calc(var(--u)*.4);left:calc(var(--u)*.4)}
+#eng.tb-eng.on .sw i{left:calc(var(--u)*3.6)}#eng.tb-eng.st .sw i{left:calc(var(--u)*2)}
+#eng.tb-eng small{min-width:0}
+#rotate{position:fixed;inset:0;z-index:9;display:none;background:#05070d;color:#dfe7f3;text-align:center;align-items:center;justify-content:center;font:600 18px/1.5 system-ui}
+#rotate b{display:block;font-size:64px;margin-bottom:6px;color:#ff5b3a}
+body.portrait #rotate{display:flex}
+@media (pointer:coarse){.panel{padding:20px 22px}.mi{padding:14px 16px}}
 </style></head><body>
 <canvas id="c"></canvas><canvas id="h"></canvas>
 
@@ -44,11 +80,12 @@ small{color:#8a97ab}
 <section id="p-main" class="panel">
  <h1>STICKSHIFT</h1><p class="sub" id="m-car">Sport Coupe</p>
  <button class="mi primary" data-act="play">▶ Start driving</button>
+ <button class="mi" data-go="multi">Multiplayer <b>demo</b></button>
  <button class="mi" data-go="garage">Choose car</button>
  <button class="mi" data-go="settings">Settings</button>
  <button class="mi" data-go="controls">Controls</button>
  <button class="mi" data-go="records">Best laps</button>
- <div class="hint">Click, ↑ ↓ + Enter, or gamepad D-pad + A.<br>Press Esc (or B on a pad) in game to pause.<br>Plug in a gamepad and press a button so the browser detects it.</div>
+ <div class="hint">Click / tap, ↑ ↓ + Enter, or gamepad D-pad + A.<br>Goes fullscreen on your first click or tap (Settings to change).<br>Press Esc (or B on a pad) in game to pause.<br>Plug in a gamepad and press a button so the browser detects it.</div>
 </section>
 
 <section id="p-pause" class="panel" hidden>
@@ -58,6 +95,40 @@ small{color:#8a97ab}
  <button class="mi" data-go="settings">Settings</button>
  <button class="mi" data-go="controls">Controls</button>
  <button class="mi" data-act="menu">Main menu</button>
+</section>
+
+<section id="p-multi" class="panel mp" hidden>
+ <h2>MULTIPLAYER <small>demo</small></h2><p class="sub" id="mp-status">Not connected</p>
+ <div id="mp-start">
+  <button class="mi primary" id="mp-host">Host a game</button>
+  <button class="mi" id="mp-join">Join a game</button>
+ </div>
+ <div id="mp-host-ui" hidden>
+  <div class="sec">1 · SEND THIS CODE TO YOUR FRIEND</div>
+  <textarea id="mp-offer" readonly rows="4" placeholder="creating…"></textarea>
+  <button class="mi" id="mp-copy1">Copy code</button>
+  <button class="mi" id="mp-link" style="display:none">Copy invite link</button>
+  <div class="sec">2 · PASTE THEIR REPLY CODE</div>
+  <textarea id="mp-reply" rows="4" placeholder="paste the reply here"></textarea>
+  <button class="mi primary" id="mp-connect">Connect</button>
+ </div>
+ <div id="mp-join-ui" hidden>
+  <div class="sec">1 · PASTE THE HOST'S CODE</div>
+  <textarea id="mp-hcode" rows="4" placeholder="paste the host's code here"></textarea>
+  <button class="mi primary" id="mp-make">Create reply code</button>
+  <div class="sec">2 · SEND THIS REPLY BACK TO THE HOST</div>
+  <textarea id="mp-answer" readonly rows="4"></textarea>
+  <button class="mi" id="mp-copy2">Copy reply</button>
+ </div>
+ <div id="mp-lobby" hidden>
+  <div class="desc" id="mp-peer"></div>
+  <button class="mi primary" id="mp-race">▶ Start race (3 laps)</button>
+  <div class="desc" id="mp-wait" style="display:none">Waiting for the host to start the race…</div>
+ </div>
+ <div class="gap"></div>
+ <button class="mi" id="mp-disc">Disconnect / start over</button>
+ <button class="mi" data-go="back">Back</button>
+ <div class="hint">No game server: the two browsers connect directly (WebRTC). You swap two codes by hand (chat, message…). Works best on the same Wi-Fi; over the internet it uses a free public STUN server for the handshake only and some networks block it.</div>
 </section>
 
 <section id="p-garage" class="panel" hidden>
@@ -83,8 +154,11 @@ small{color:#8a97ab}
  <label class="row">Steering sensitivity<output></output><input class="mi" type="range" data-k="steerSens" data-f="x" min=".5" max="1.5" step=".05"></label>
  <label class="row">Stick deadzone<output></output><input class="mi" type="range" data-k="dead" data-f="p" min="0" max=".3" step=".02"></label>
  <button class="mi" data-opt="clutch">Clutch <b></b></button>
+ <button class="mi" data-opt="tclutch">Touch clutch <b></b></button>
  <button class="mi" data-opt="engStart">Engine running at start <b></b></button>
  <div class="sec">DISPLAY</div>
+ <button class="mi" data-opt="fs">Fullscreen on first input <b></b></button>
+ <button class="mi" data-act="fsnow">⛶ Toggle fullscreen now <small>(F)</small></button>
  <button class="mi" data-opt="units">Speed units <b></b></button>
  <button class="mi" data-opt="cam">Starting camera <b></b></button>
  <button class="mi" data-opt="day">Starting time of day <b></b></button>
@@ -94,8 +168,9 @@ small{color:#8a97ab}
 
 <section id="p-controls" class="panel" hidden>
  <h2>CONTROLS</h2>
- <div class="ctl"><b>Gamepad</b><br>Left stick: H-pattern (↖1 ↙2 ↑3 ↓4 ↗5 ↘R, the gear latches, sideways = neutral)<br>Right stick: steering · L2 clutch · R2 throttle · R1 brake · L1 high beam (hold)<br>A engine on/off · B pause · X day/night · Y camera · Back/Select clutch mode · Start restart</div>
- <div class="ctl"><b>Keyboard</b><br>W throttle · S brake · A/D steer · Shift clutch<br><kbd>1</kbd>-<kbd>5</kbd> gears · <kbd>R</kbd> reverse · <kbd>N</kbd> neutral<br>E engine on/off · L high beam (hold) · V day/night · C camera · T clutch mode · P restart · Esc pause</div>
+ <div class="ctl"><b>Gamepad</b><br>Left stick: H-pattern (↖1 ↙2 ↑3 ↓4 ↗5 ↘R, the gear latches, sideways = neutral)<br>Right stick: steering · L2 clutch · R2 throttle · R1 brake · L1 high beam (hold)<br>A engine on/off · B pause · X time of day (night · dusk · day) · Y camera · Back/Select clutch mode · Start restart</div>
+ <div class="ctl"><b>Keyboard (PC)</b><br>W / ↑ throttle · S / ↓ / Space brake · A D / ← → steer · Shift clutch<br><kbd>1</kbd>-<kbd>5</kbd> gears · <kbd>R</kbd> reverse · <kbd>N</kbd> neutral · <kbd>Z</kbd> / <kbd>X</kbd> shift down / up one gear<br>E engine on/off · L high beam (hold) · V time of day (night · dusk · day) · C camera · T clutch mode · P restart · F fullscreen · Esc pause</div>
+ <div class="ctl"><b>Touch (phone / tablet)</b><br>Left thumb: drag the steering strip, tap a gear on the H-shifter (tap N for neutral).<br>Right thumb: GAS, BRAKE and CLUTCH pedals (multi-touch works).<br>Top row: pause · camera · time of day · high beam (hold) · restart · engine switch.<br>Settings → <i>Touch clutch</i>: Auto dips the clutch when you pick a gear and slips it for launches; Manual = you hold CLUTCH yourself.</div>
  <div class="ctl"><b>Engine &amp; gears</b><br>Press the clutch fully before selecting a gear, or the box grinds. If you stall, the engine just cuts out and the gear stays where it is: clutch in, press E / A (or click the ENGINE switch) to restart in any gear.</div>
  <div class="ctl"><b>Menus</b><br>Mouse, or ↑ ↓ ← → Enter Esc, or D-pad + A / B.</div>
  <div class="gap"></div>
@@ -111,5 +186,5 @@ small{color:#8a97ab}
 </section>
 </div>
 
-<script src="three.min.js"></script><script src="track.js"></script><script src="cfg.js"></script><script src="input.js"></script><script src="physics.js"></script><script src="render.js"></script><script src="hud.js"></script><script src="menu.js"></script><script src="main.js"></script>
+<script src="three.min.js"></script><script src="track.js"></script><script src="cfg.js"></script><script src="input.js"></script><script src="physics.js"></script><script src="render.js"></script><script src="hud.js"></script><script src="touch.js"></script><script src="menu.js"></script><script src="net.js"></script><script src="main.js"></script>
 </body></html>

@@ -24,7 +24,7 @@ function collide(dt){c.hitT=Math.max(0,c.hitT-dt);
    const vwx=c.vx*ca-c.vy*sa,vwy=c.vx*sa+c.vy*ca,vn=(vwx-c.r*ry)*nx+(vwy+c.r*rx)*ny;
    if(vn<0){const cr=rx*ny-ry*nx,jj=-1.25*vn/(1/m+cr*cr/Iz),ux=vwx+jj*nx/m,uy=vwy+jj*ny/m;
     c.vx=ux*ca+uy*sa;c.vy=-ux*sa+uy*ca;c.r+=jj*cr/Iz;
-    if(vn<-1.5&&c.hitT<=0){c.hitT=.35;c.hitV=-vn;c.shake=Math.min(1,-vn/14);c.ev.push('hit')}}}}}
+    if(vn<-1.5&&c.hitT<=0){c.hitT=.35;c.hitV=-vn;c.hitX=t[0];c.hitY=t[1];c.shake=Math.min(1,-vn/14);c.ev.push('hit')}}}}}
 // ignition switch: on -> starter cranks ~0.7 s then engine fires (any gear, like a real car); off -> engine killed, gear stays where it is
 c.toggleEngine=()=>{if(c.run){c.run=false;c.stalled=false;c.ev.push('kill')}else if(c.crank>0){c.crank=0}else{c.crank=.7;c.stalled=false;c.ev.push('crank')}};
 c.setCar=s=>{m=s.m;Iz=1700*s.m/1200;PW=s.pw;FD=s.fd;GRIP=s.grip;OFF=s.off||s.grip;LIM=c.lim=s.lim;c.spec=s;

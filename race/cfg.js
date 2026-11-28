@@ -10,7 +10,7 @@ const Cars=[
 Cars.paints=[['Red',0xc0392b],['Blue',0x2f6fdd],['Yellow',0xe8b923],['White',0xe9edf2],['Green',0x1e9e5a],['Orange',0xe8731a],['Black',0x16181d]];
 
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const Cfg=Object.assign({car:'coupe',cols:{},master:.8,engine:.8,sfx:.8,shiftSnd:1,steerSens:1,dead:.1,clutch:1,engStart:1,units:'kmh',cam:'chase',day:0},store.get('stickshift.cfg')||{});
+const Cfg=Object.assign({car:'coupe',cols:{},master:.8,engine:.8,sfx:.8,shiftSnd:1,steerSens:1,dead:.1,clutch:1,engStart:1,units:'kmh',cam:'chase',day:0,fs:1,tclutch:1},store.get('stickshift.cfg')||{});
 if(!Cars.some(c=>c.id===Cfg.car))Cfg.car='coupe';if(!Cfg.cols||typeof Cfg.cols!=='object')Cfg.cols={};
 Cfg.save=()=>store.set('stickshift.cfg',Cfg);
 Cfg.colOf=s=>Cfg.cols[s.id]!==undefined?Cfg.cols[s.id]:(s.col||0);

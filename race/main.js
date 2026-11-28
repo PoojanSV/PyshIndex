@@ -32,6 +32,7 @@ const sfx={
  kill(){tn(95,38,.22,.14)},
  hit(){const v=Math.min(1,Car.hitV/15);nz(.35,260+200*(1-v),.7,.15+.4*v,'lowpass');tn(110,38,.25,.15+.3*v);nz(.12,1800,1.5,.06+.14*v)}}; // tree impact: thud, scale with impact speed
 function events(){const ev=Car.ev.splice(0),g=Car.gear,gr=Car.grind;
+ if(Game.mode==='play'&&ev.includes('hit'))for(let i=0;i<Math.min(12,4+Car.hitV*.5|0);i++)Render.smoke(Car.hitX,Car.hitY,(Math.random()-.5)*5,(Math.random()-.5)*5,0xb8a98a,1.3,.55); // dust burst at the trunk
  if(ac&&Game.mode==='play'){ev.forEach(e=>sfx[e]&&sfx[e]());if(gr>0&&lastGr<=0)sfx.grind();else if(g!==lastG)sfx.shift(g===0)}
  lastG=g;lastGr=gr}
 // lap timer: start line crossing + half-way checkpoint (no shortcut laps). Best lap is saved per car.
@@ -40,19 +41,27 @@ function lap(now){const c=Car,s=Track.start,ca=Math.cos(s.th),sa=Math.sin(s.th),
  if(Math.hypot(c.x-m[0],c.y-m[1])<25)Lap.half=true;
  if(Lap.prev<=0&&d>0&&Math.abs(lat)<10){if(!Lap.on){Lap.on=true;Lap.t0=now;Lap.half=false}else if(Lap.half){Lap.last=now-Lap.t0;if(!Lap.best||Lap.last<Lap.best){Lap.best=Lap.last;Rec.set(Cfg.car,Lap.best)}Lap.n++;Lap.t0=now;Lap.half=false}}
  Lap.prev=d;Lap.cur=Lap.on?now-Lap.t0:0}
+let smkN=0;
+// race bookkeeping: progress for positions, finish after Net.laps laps
+function race(t){if(!Net.racing)return;Game.total=(Lap.on?Lap.n:-1)+Track.prog(Car.x,Car.y);
+ if(!Game.fin&&Lap.n>=Net.laps){Game.fin=t-Game.t0;Game.place=Net.peerFin?2:1;Net.send({t:'fin',time:Game.fin})}}
 function skid(){const c=Car,ca=Math.cos(c.th),sa=Math.sin(c.th);
  [[-c.B,-.85,c.rhoR],[-c.B,.85,c.rhoR],[c.A,-.85,c.rhoF],[c.A,.85,c.rhoF]].forEach((w,i)=>{
   const x=c.x+ca*w[0]-sa*w[1],y=c.y+sa*w[0]+ca*w[1];
-  if(w[2]>1.12){if(lk[i])Render.skid(lk[i][0],lk[i][1],x,y);lk[i]=[x,y]}else lk[i]=null});
+  if(w[2]>1.12){if(lk[i])Render.skid(lk[i][0],lk[i][1],x,y);lk[i]=[x,y];
+   if(smkN++%2===0){const gr=Track.mu(x,y)<.7;Render.smoke(x,y,(c.vx*ca-c.vy*sa)*.2,(c.vx*sa+c.vy*ca)*.2,gr?0x8a7a55:0xe2e2e2,gr?1.5:1.1,Math.min(.55,(w[2]-1.1)*.9)*(gr?.75:1))}}else lk[i]=null});
  if(skids.length>2500)skids.splice(0,skids.length-2500)}
 // game states: 'menu' (showroom camera) | 'play' | 'pause'
-const Game={mode:'menu',
+const Game={mode:'menu',cd:0,goT:0,fin:0,total:-1,place:1,t0:0,
  applyCar(){const sp=Cars.find(x=>x.id===Cfg.car)||Cars[1];Car.setCar(sp);Render.setCar(sp,Cfg.colOf(sp))},
  restart(){Car.reset();Input.reset();Render.clear();lastG=0;lastGr=0;Object.assign(Lap,{on:false,half:false,n:0,last:0,prev:0,cur:0,best:Rec.get(Cfg.car)})},
- start(){begin();Car.startRun=!!Cfg.engStart;this.applyCar();S.cockpit=Cfg.cam==='cockpit';S.day=!!Cfg.day;S.analogClutch=!!Cfg.clutch;this.restart();this.mode='play';Menu.hide()},
+ start(mp){begin();if(!mp)Net.racing=false;Car.startRun=mp?true:!!Cfg.engStart;this.applyCar();S.cockpit=Cfg.cam==='cockpit';S.day=+Cfg.day||0;S.analogClutch=!!Cfg.clutch;this.restart();this.cd=0;this.goT=0;this.fin=0;this.total=-1;
+  if(mp){const s=Track.start,ca=Math.cos(s.th),sa=Math.sin(s.th),lat=Net.slot?2.6:-2.6;Car.x=s.x-ca*5-sa*lat;Car.y=s.y-sa*5+ca*lat;this.cd=3}   // two grid slots 5 m behind the line, 3 s countdown
+  this.mode='play';Menu.hide()},
+ startRace(slot){Net.racing=true;Net.slot=slot;Net.peer=null;Net.peerFin=0;this.start(true)},
  pause(){this.mode='pause';Menu.show('pause')},
  resume(){this.mode='play';Menu.hide()},
- toMenu(){this.mode='menu';Car.startRun=!!Cfg.engStart;this.restart();Menu.show('main')}};
+ toMenu(){this.mode='menu';Net.racing=false;Car.startRun=!!Cfg.engStart;this.restart();Menu.show('main')}};
 // in-game engine on/off switch (also E key / gamepad A)
 const eng=document.getElementById('eng'),engT=eng.querySelector('small');
 eng.onmousedown=e=>e.preventDefault();eng.onclick=()=>{S.startEdge=1};
@@ -64,15 +73,19 @@ function frame(t){
  if(Game.mode==='play'){
   if(nv.includes('back'))Game.pause();                       // gamepad B
   else{
-   if(S.dayEdge){S.dayEdge=0;S.day=!S.day}
+   if(S.pauseEdge){S.pauseEdge=0;Game.pause()}                  // touch pause button
+   if(S.dayEdge){S.dayEdge=0;S.day=S.day<.25?.5:S.day<.75?1:0}   // night -> dusk -> day -> night
    if(S.camEdge){S.camEdge=0;S.cockpit=!S.cockpit}
    if(S.clutchEdge){S.clutchEdge=0;S.analogClutch=!S.analogClutch;Cfg.clutch=S.analogClutch?1:0;Cfg.save()}
    if(S.resetEdge){S.resetEdge=0;Game.restart()}
-   Car.control(S,dt);
-   const n=Math.ceil(dt*480);for(let i=0;i<n;i++)Car.step(dt/n,S);
-   skid();lap(t)}
- }else{S.startEdge=S.dayEdge=S.camEdge=S.clutchEdge=S.resetEdge=0;Menu.pad(nv)}
- events();snd();engUI();Render.draw(Car,S,dt);if(Game.mode==='menu')Hud.clear();else Hud.draw(Car,S);
+   if(Game.cd>0){Game.cd-=dt;if(Game.cd<=0){Game.cd=0;Game.goT=.9;Game.t0=t}  // countdown: gears, clutch and revs work, the car is held on the grid
+    const q={x:Car.x,y:Car.y,th:Car.th};Car.control(S,dt);const n=Math.ceil(dt*480);for(let i=0;i<n;i++)Car.step(dt/n,S);Car.x=q.x;Car.y=q.y;Car.th=q.th;Car.vx=Car.vy=Car.r=0}
+   else{Car.control(S,dt);const n=Math.ceil(dt*480);for(let i=0;i<n;i++)Car.step(dt/n,S);if(Game.goT>0)Game.goT-=dt;skid();lap(t);race(t)}}
+ }else{S.startEdge=S.dayEdge=S.camEdge=S.clutchEdge=S.resetEdge=S.pauseEdge=0;Menu.pad(nv)
+  if(Game.mode==='pause'&&Net.racing&&!Game.cd){ // a race cannot be paused: the car coasts under the menu
+   const Sp=Object.assign({},S,{thr:0,brk:.35,steer:0,clu:0,gear:Car.gear});Car.control(Sp,dt);const n=Math.ceil(dt*480);for(let i=0;i<n;i++)Car.step(dt/n,Sp);skid();lap(t);race(t)}}
+ Net.tick(t);Render.ghost(Net.racing&&Net.on?Net.peer:null,dt);
+ events();snd();engUI();Touch.update(Car,Game.mode);Render.draw(Car,S,dt);if(Game.mode==='menu')Hud.clear();else Hud.draw(Car,S);
  requestAnimationFrame(frame)}
-S.day=!!Cfg.day;S.cockpit=Cfg.cam==='cockpit';S.analogClutch=!!Cfg.clutch;Game.applyCar();Menu.show('main');
+S.day=+Cfg.day||0;S.cockpit=Cfg.cam==='cockpit';S.analogClutch=!!Cfg.clutch;Game.applyCar();Menu.show('main');
 requestAnimationFrame(frame);

@@ -11,22 +11,42 @@ function dial(x,y,r,val,max,step,lab,red,txt){
 const Pt=Track.pts;let bx0=1e9,by0=1e9,bx1=-1e9,by1=-1e9;for(const p of Pt){bx0=Math.min(bx0,p[0]);bx1=Math.max(bx1,p[0]);by0=Math.min(by0,p[1]);by1=Math.max(by1,p[1])}
 const ft=ms=>{const s=ms/1000;return Math.floor(s/60)+':'+(s%60).toFixed(2).padStart(5,'0')};
 function mini(c,S,cw){const g=ctx,w=190,hh=150,x0=cw-w-16,y0=16,sc=Math.min((w-24)/(bx1-bx0),(hh-24)/(by1-by0)),ox=x0+(w-(bx1-bx0)*sc)/2,oy=y0+(hh-(by1-by0)*sc)/2,tx=x=>ox+(x-bx0)*sc,ty=y=>oy+(y-by0)*sc,L=S.lap;
- g.save();g.fillStyle='rgba(8,10,16,.62)';g.beginPath();g.roundRect(8,6,372,94,8);g.fill();
- g.fillStyle=S.day?'rgba(236,241,248,.8)':'rgba(8,10,16,.72)';g.beginPath();g.roundRect(x0,y0,w,hh,10);g.fill();
+ g.save();if(!S.touchUI){g.fillStyle='rgba(8,10,16,.62)';g.beginPath();g.roundRect(8,6,372,94,8);g.fill()}
+ g.fillStyle=S.day>.7?'rgba(236,241,248,.8)':'rgba(8,10,16,.72)';g.beginPath();g.roundRect(x0,y0,w,hh,10);g.fill();
  g.lineJoin='round';g.beginPath();Pt.forEach((p,i)=>i?g.lineTo(tx(p[0]),ty(p[1])):g.moveTo(tx(p[0]),ty(p[1])));g.closePath();
- g.lineWidth=7;g.strokeStyle=S.day?'#555':'#2a2f3a';g.stroke();g.lineWidth=4;g.strokeStyle=S.day?'#b8b8b8':'#5b6478';g.stroke();
+ g.lineWidth=7;g.strokeStyle=S.day>.7?'#555':'#2a2f3a';g.stroke();g.lineWidth=4;g.strokeStyle=S.day>.7?'#b8b8b8':'#5b6478';g.stroke();
  g.fillStyle='#fff';g.fillRect(tx(Pt[0][0])-3,ty(Pt[0][1])-3,6,6);
+ if(Net.racing&&Net.on&&Net.peer){g.fillStyle='#4aa3ff';g.beginPath();g.arc(tx(Net.peer.x),ty(Net.peer.y),4.5,0,7);g.fill()}
  g.save();g.translate(tx(c.x),ty(c.y));g.rotate(c.th);g.fillStyle='#ff4a3a';g.beginPath();g.moveTo(7,0);g.lineTo(-5,-4.5);g.lineTo(-5,4.5);g.fill();g.restore();
  g.fillStyle='rgba(8,10,16,.7)';g.beginPath();g.roundRect(x0,y0+hh+8,w,46,8);g.fill();g.fillStyle='#e6edf7';g.font='600 13px system-ui';g.textAlign='left';
  g.fillText(L.on?'LAP '+(L.n+1)+'   '+ft(L.cur):'Roll over the line to start',x0+10,y0+hh+27);g.fillStyle='#8fd';g.fillText('BEST '+(L.best?ft(L.best):'--')+'   LAST '+(L.last?ft(L.last):'--'),x0+10,y0+hh+44);g.restore()}
-function hud(c,S,cw,ch){mini(c,S,cw);
+// multiplayer overlay: race panel (lap, position, opponent), countdown / GO / finish banner, name tag above the opponent's car
+function mp(c,S,cw,ch){const g=ctx,pe=Net.peer,L=S.lap,me=Game.total||0,pos=Game.fin?Game.place:(pe&&pe.p>me?2:1);
+ g.save();g.textAlign='center';g.fillStyle='rgba(8,10,16,.72)';g.beginPath();g.roundRect(cw/2-170,8,340,46,8);g.fill();
+ g.fillStyle='#fff';g.font='700 15px system-ui';g.fillText('RACE · LAP '+Math.min(Net.laps,L.on?L.n+1:1)+'/'+Net.laps+' · P'+pos+'/2',cw/2,28);
+ g.font='600 12px system-ui';g.fillStyle=Net.on?'#8fd':'#ff7b6b';
+ g.fillText(Net.on?Net.peerName+(pe?' · LAP '+Math.min(Net.laps,pe.n+1)+(pe.best?' · BEST '+ft(pe.best):''):' · waiting for data…'):'OPPONENT DISCONNECTED',cw/2,45);
+ g.lineWidth=8;g.strokeStyle='rgba(0,0,0,.6)';g.fillStyle='#fff';g.font='800 130px system-ui';
+ if(Game.cd>0){const t=String(Math.ceil(Game.cd));g.strokeText(t,cw/2,ch*.4);g.fillText(t,cw/2,ch*.4)}else if(Game.goT>0){g.fillStyle='#3ddc84';g.strokeText('GO!',cw/2,ch*.4);g.fillText('GO!',cw/2,ch*.4)}
+ if(Game.fin){g.font='800 44px system-ui';g.fillStyle=Game.place===1?'#ffd24a':'#dfe7f3';const t=(Game.place===1?'1st':'2nd')+' · '+ft(Game.fin);g.strokeText(t,cw/2,ch*.3);g.fillText(t,cw/2,ch*.3)}
+ if(pe&&Net.on){const s=Render.toScreen(pe.x,pe.y,2.3);if(s){const d=Math.hypot(pe.x-c.x,pe.y-c.y);g.font='700 13px system-ui';g.fillStyle='rgba(8,10,16,.75)';const w=g.measureText(Net.peerName).width+54;
+  g.beginPath();g.roundRect(s[0]-w/2,s[1]-22,w,22,6);g.fill();g.fillStyle='#4aa3ff';g.fillText(Net.peerName,s[0]-14,s[1]-6);g.fillStyle='#b9c4d6';g.fillText(Math.round(d)+' m',s[0]+w/2-26,s[1]-6)}}
+ g.restore()}
+function hud(c,S,cw,ch){const tu=!!S.touchUI,u=Math.min(ch,cw/1.55)/100,ms=Math.min(1.1,u*.18);
+ if(tu){ctx.save();ctx.scale(ms,ms);mini(c,S,cw/ms);ctx.restore()}else mini(c,S,cw);
  const g=ctx;g.save();g.font='600 13px system-ui,sans-serif';g.textAlign='left';
- g.fillStyle='#cfd8e6';g.fillText(S.pad?'GAMEPAD: '+S.pad.slice(0,44):'KEYBOARD (plug in a gamepad + press a button)',16,24);
- g.fillStyle='#8fa';g.fillText(S.dip?'HIGH BEAM (dipper held)':S.day?'LIGHTS OFF (day)':'LOW BEAM',16,44);g.fillStyle='#789';g.fillText('C camera · V day/night · T clutch · P reset · E engine · Esc menu',16,64);g.fillStyle=S.analogClutch?'#7cf':'#fb7';g.fillText(S.analogClutch?'CLUTCH: PRESSURE-SENSITIVE (L2 depth)':'CLUTCH: SIMULATED PEDAL (release = foot lifts)',16,84);
- const msg=[],gnm=c.gear<0?'reverse':c.gear===0?'neutral':'gear '+c.gear;
+ if(!tu){g.fillStyle='#cfd8e6';g.fillText(S.pad?'GAMEPAD: '+S.pad.slice(0,44):'KEYBOARD (plug in a gamepad + press a button)',16,24);
+ g.fillStyle='#8fa';g.fillText(S.dip?'HIGH BEAM (dipper held)':S.day>.7?'LIGHTS OFF (day)':'LOW BEAM',16,44);g.fillStyle='#789';g.fillText('C camera · V time of day · T clutch · P reset · E engine · Esc menu',16,64);g.fillStyle=S.analogClutch?'#7cf':'#fb7';g.fillText(S.analogClutch?'CLUTCH: PRESSURE-SENSITIVE (L2 depth)':'CLUTCH: SIMULATED PEDAL (release = foot lifts)',16,84);}
+ const msg=[],mpo=Net.racing?40:0,gnm=c.gear<0?'reverse':c.gear===0?'neutral':'gear '+c.gear;
  if(c.crank>0)msg.push('STARTING…');else if(!c.run)msg.push(c.stalled?'STALLED — still in '+gnm+'. Press E / A to restart':'ENGINE OFF — press E / A');
  if(c.hitT>.05&&c.hitV>6)msg.push('IMPACT');if(c.grind>0)msg.push('GEARBOX GRIND — clutch in fully first');if(c.rpm>c.lim)msg.push('REV LIMIT');
- g.textAlign='center';g.font='700 20px system-ui';g.fillStyle='#ffb347';msg.forEach((m,i)=>g.fillText(m,cw/2,60+i*26));
+ g.textAlign='center';g.font='700 20px system-ui';g.fillStyle='#ffb347';msg.forEach((m,i)=>g.fillText(m,cw/2,60+mpo+i*26));
+ // touch layout: two small dials centred between the shifter/steering strip (left) and the pedals (right); pedals/gate/wheel are the touch controls themselves
+ if(tu){const avail=cw-129*u,k=Math.max(.3,Math.min(u*.13,.95*avail/326)),gx=63*u+avail/2,by=ch-4*u,mph=Cfg.units==='mph',sp=Math.abs(c.spd)*(mph?.621371:1);
+  g.save();g.translate(gx-163*k+70*k,by-70*k);g.scale(k,k);dial(0,0,62,sp,mph?175:280,mph?25:40,v=>v,mph?150:240,Math.round(sp)+(mph?' mph':' km/h'));g.restore();
+  g.save();g.translate(gx+163*k-86*k,by-86*k);g.scale(k,k);dial(0,0,78,c.rpm/1000,8,1,v=>v,(c.lim-500)/1000,'RPM x1000');
+  g.fillStyle='#fff';g.font='700 40px system-ui';g.textAlign='center';g.fillText(c.gear<0?'R':c.gear===0?'N':c.gear,0,10);g.restore()}
+ else{
  // gauges
  dial(cw-110,ch-118,78,c.rpm/1000,8,1,v=>v,(c.lim-500)/1000,'RPM x1000');
  g.fillStyle='#fff';g.font='700 40px system-ui';g.textAlign='center';g.fillText(c.gear<0?'R':c.gear===0?'N':c.gear,cw-110,ch-108);
@@ -41,6 +61,8 @@ function hud(c,S,cw,ch){mini(c,S,cw);
  [['C',S.clu,'#4aa3ff'],['B',S.brk,'#ff5050'],['A',c.thrF,'#3ddc84']].forEach((p,i)=>{const x=gx+98+i*24;g.fillStyle='rgba(8,10,16,.72)';g.fillRect(x,gy-50,16,100);g.fillStyle=p[2];g.fillRect(x,gy+50-100*p[1],16,100*p[1]);g.fillStyle='#9ab';g.fillText(p[0],x+8,gy+66)});
  // steering wheel
  g.save();g.translate(cw/2,ch-56);g.rotate(c.del*3.5);g.strokeStyle='#cfd8e6';g.lineWidth=5;g.beginPath();g.arc(0,0,24,0,7);g.stroke();g.lineWidth=4;g.beginPath();g.moveTo(-24,0);g.lineTo(24,0);g.moveTo(0,0);g.lineTo(0,24);g.stroke();g.restore();
+  }
+ if(Net.racing){const cx=tu?Math.max(cw/2,335*Math.min(1,u/3.9)+175):cw/2;mp(c,S,cx*2,ch)}
  g.restore()}
 
 return{draw(c,S){const cw=innerWidth,ch=innerHeight;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,cw,ch);hud(c,S,cw,ch)},clear(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,innerWidth,innerHeight)}}})();
