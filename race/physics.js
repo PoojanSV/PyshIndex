@@ -11,38 +11,60 @@ const AS=()=>{const a=typeof Cfg!=='undefined'?+Cfg.assist:1;return a===0||a===2
 const FALL=[.7,.86,.93];   // tyre force left when fully sliding (fraction of peak): realistic cars lose a lot, arcade ones hardly any
 const fc=p=>p<=1?Math.sin(1.5*Math.atan(1.73*p)):(f=>f+(1-f)*Math.exp(-(p-1)*(p-1)/1.2))(FALL[AS()]); // peaks at p=1, then eases down to FALL (smooth, no kink)
 function tire(kn,an,N){const p=Math.hypot(kn,an);if(p<1e-6)return[0,0,0];const F=N*fc(p);return[F*kn/p,-F*an/p,p]}
-const c={A,B,x:0,y:0,th:0,vx:0,vy:0,r:0,wr:0,we:100,run:true,thrF:0,gear:0,del:0,axf:0,grind:0,muF:1.15,muR:1.15,rhoF:0,rhoR:0,rpm:955,spd:0,crank:0,stalled:false,lim:7300,startRun:true,auto:false,sel:'P',pk:false,ae:-1,thm:1,shT:0,tg:0,lk:false,agT:0,tcs:1,msg:'',msgT:0,ev:[],spec:null,shake:0,hitV:0,hitT:0};
-c.reset=()=>{const s=Track.start;Object.assign(c,{x:s.x,y:s.y,th:s.th,vx:0,vy:0,r:0,wr:0,we:c.startRun?100:0,run:c.startRun,crank:0,stalled:false,gear:0,del:0,thrF:0,axf:0,grind:0,ev:[],shake:0,hitV:0,hitT:0,auto:false,sel:'P',pk:false,ae:-1,thm:1,shT:0,tg:0,lk:false,agT:0,msgT:0})};
+const c={A,B,x:0,y:0,z:0,pz:0,sl:0,th:0,vx:0,vy:0,r:0,wr:0,we:100,run:true,thrF:0,gear:0,del:0,axf:0,grind:0,muF:1.15,muR:1.15,rhoF:0,rhoR:0,rpm:955,spd:0,crank:0,stalled:false,lim:7300,startRun:true,auto:false,sel:'P',pk:false,ae:-1,thm:1,shT:0,tg:0,lk:false,agT:0,tcs:1,msg:'',msgT:0,ev:[],spec:null,shake:0,hitV:0,hitT:0,dq:[],dqT:0};
+c.reset=()=>{const s=Track.start;Object.assign(c,{x:s.x,y:s.y,z:0,pz:0,sl:0,th:s.th,vx:0,vy:0,r:0,wr:0,we:c.startRun?100:0,run:c.startRun,crank:0,stalled:false,gear:0,del:0,thrF:0,axf:0,grind:0,ev:[],dq:[],dqT:0,shake:0,hitV:0,hitT:0,auto:false,sel:'P',pk:false,ae:-1,thm:1,shT:0,tg:0,lk:false,agT:0,msgT:0})};
 c.reset();
 // tree trunks (Track.trees, radius .4*scale) are static circles in a coarse grid; the car is 3 circles. Impulse response (restitution .25),
 // push-out of the penetration, and a yaw kick from the lever arm. Stopping the wheels this abruptly can stall the engine, like a real car.
-const GC=16,grid=new Map(),bgrid=new Map(),CC=[1.45,0,-1.45],CR=.95;let stamp=0;
-// (re)build the obstacle grids from the ACTIVE map (`Track`): circles = trees / posts / poles (radius .4*scale), boxes = [cx,cy,hx,hy,th] oriented boxes (buildings, barriers, parked cars)
-function buildGrid(){grid.clear();bgrid.clear();
- for(const t of Track.trees.concat(Track.posts)){const k=Math.floor(t[0]/GC)+','+Math.floor(t[1]/GC);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(t)}
- for(const b of Track.boxes||[]){const cs=Math.cos(b[4]),sn=Math.sin(b[4]),ex=Math.abs(cs)*b[2]+Math.abs(sn)*b[3],ey=Math.abs(sn)*b[2]+Math.abs(cs)*b[3],o={b,cs,sn,s:0};
-  for(let i=Math.floor((b[0]-ex)/GC);i<=Math.floor((b[0]+ex)/GC);i++)for(let j=Math.floor((b[1]-ey)/GC);j<=Math.floor((b[1]+ey)/GC);j++){const k=i+','+j;if(!bgrid.has(k))bgrid.set(k,[]);bgrid.get(k).push(o)}}}
+const GC=16,CK=(i,j)=>(i+4096)*8192+(j+4096),grid=new Map(),bgrid=new Map(),dgrid=new Map(),CC=[1.45,0,-1.45],CR=.95;let stamp=0;
+// (re)build the obstacle grids from the ACTIVE map (`Track`): circles = trees / posts / poles (radius .4*scale), boxes = [cx,cy,hx,hy,th] oriented boxes (buildings, barriers, parked cars).
+// Two layers (session 14, flyovers): `Track.boxes` + circles = GROUND layer (ignored while the car is high, c.z > 1.3), `Track.deckBoxes` = deck rails (only while c.z > .8).
+function addB(mp,b){const cs=Math.cos(b[4]),sn=Math.sin(b[4]),ex=Math.abs(cs)*b[2]+Math.abs(sn)*b[3],ey=Math.abs(sn)*b[2]+Math.abs(cs)*b[3],o={b,cs,sn,s:0};
+ for(let i=Math.floor((b[0]-ex)/GC);i<=Math.floor((b[0]+ex)/GC);i++)for(let j=Math.floor((b[1]-ey)/GC);j<=Math.floor((b[1]+ey)/GC);j++){const k=CK(i,j);if(!mp.has(k))mp.set(k,[]);mp.get(k).push(o)}}
+function buildGrid(){grid.clear();bgrid.clear();dgrid.clear();c.dyn=[];c.z=0;c.pz=0;c.sl=0;
+ for(const t of Track.trees.concat(Track.posts)){const k=CK(Math.floor(t[0]/GC),Math.floor(t[1]/GC));if(!grid.has(k))grid.set(k,[]);grid.get(k).push(t)}
+ for(const b of Track.boxes||[])addB(bgrid,b);
+ for(const b of Track.deckBoxes||[])addB(dgrid,b)}
 buildGrid();c.setMap=buildGrid;
 // shared collision response: push the car out along (nx,ny) by pen, then an impulse on the car circle at lever arm (rx,ry); (hx,hy) = contact point for the dust burst
 function resp(nx,ny,pen,rx,ry,hx,hy,ca,sa){c.x+=nx*pen;c.y+=ny*pen;
  const vwx=c.vx*ca-c.vy*sa,vwy=c.vx*sa+c.vy*ca,vn=(vwx-c.r*ry)*nx+(vwy+c.r*rx)*ny;
  if(vn<0){const cr=rx*ny-ry*nx,jj=-1.25*vn/(1/m+cr*cr/Iz),ux=vwx+jj*nx/m,uy=vwy+jj*ny/m;
   c.vx=ux*ca+uy*sa;c.vy=-ux*sa+uy*ca;c.r+=jj*cr/Iz;
-  if(vn<-1.5&&c.hitT<=0){c.hitT=.35;c.hitV=-vn;c.hitX=hx;c.hitY=hy;c.shake=Math.min(1,-vn/14);c.ev.push('hit')}}}
-function collide(dt){c.hitT=Math.max(0,c.hitT-dt);
- const ca=Math.cos(c.th),sa=Math.sin(c.th),gx=Math.floor(c.x/GC),gy=Math.floor(c.y/GC);
- for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const cell=grid.get((gx+i)+','+(gy+j));if(!cell)continue;
-  for(const t of cell)for(const lx of CC){
-   const rx=ca*lx,ry=sa*lx,dx=c.x+rx-t[0],dy=c.y+ry-t[1],rr=CR+.4*t[2],d2=dx*dx+dy*dy;if(d2>=rr*rr)continue;
-   const d=Math.sqrt(d2)||1e-3;resp(dx/d,dy/d,rr-d,rx,ry,t[0],t[1],ca,sa)}}
- if(!bgrid.size)return;stamp++;
- for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const cell=bgrid.get((gx+i)+','+(gy+j));if(!cell)continue;
+  // damage queue (s20): contact point in the car frame (clamped to the body footprint) + power; Render.draw feeds it to CarBody. type 1 = impact (dent), 2 = scrape (scratch)
+  const cvx=vwx-c.r*ry,cvy=vwy+c.r*rx,vt=Math.abs(-cvx*ny+cvy*nx),ddx=hx-c.x,ddy=hy-c.y,dlx=Math.max(-2.2,Math.min(2.3,ddx*ca+ddy*sa)),dlz=Math.max(-.93,Math.min(.93,-ddx*sa+ddy*ca));
+  if(vn<-1.5&&c.hitT<=0){c.hitT=.35;c.hitV=-vn;c.hitX=hx;c.hitY=hy;c.shake=Math.min(1,-vn/14);c.ev.push('hit');if(c.dq.length<10)c.dq.push([dlx,dlz,Math.min(1,-vn/16),1])}
+  else if(vn<-.15&&vt>1.2&&c.dqT<=0&&c.dq.length<10){c.dqT=.05;c.dq.push([dlx,dlz,Math.min(1,vt/24),2]);c.ev.push('scrape')}}}
+function boxPass(mp,ca,sa,gx,gy){
+ for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const cell=mp.get(CK(gx+i,gy+j));if(!cell)continue;
   for(const o of cell){if(o.s===stamp)continue;o.s=stamp;const b=o.b,cs=o.cs,sn=o.sn,hx=b[2],hy=b[3];
    for(const lx of CC){const rx=ca*lx,ry=sa*lx,dx=c.x+rx-b[0],dy=c.y+ry-b[1],px=dx*cs+dy*sn,py=-dx*sn+dy*cs,qx=Math.max(-hx,Math.min(hx,px)),qy=Math.max(-hy,Math.min(hy,py)),ex=px-qx,ey=py-qy,d2=ex*ex+ey*ey;
     if(d2>=CR*CR)continue;let nx,ny,pen;
     if(d2>1e-8){const d=Math.sqrt(d2);nx=ex/d;ny=ey/d;pen=CR-d}
     else{const ax=hx-Math.abs(px),ay=hy-Math.abs(py);if(ax<ay){nx=px<0?-1:1;ny=0;pen=CR+ax}else{nx=0;ny=py<0?-1:1;pen=CR+ay}}
     resp(nx*cs-ny*sn,nx*sn+ny*cs,pen,rx,ry,b[0]+qx*cs-qy*sn,b[1]+qx*sn+qy*cs,ca,sa)}}}}
+// moving AI traffic (city map): `c.dyn` = [cx,cy,hx,hy,th,z,vx,vy] set every frame by citygfx.js; collision in the traffic car's frame (relative velocity), the AI car is not pushed
+c.dyn=[];
+function dynPass(ca,sa){for(const b of c.dyn){if(Math.abs(c.z-b[5])>1.6)continue;const ddx=c.x-b[0],ddy=c.y-b[1];if(ddx*ddx+ddy*ddy>30)continue;
+  const wx=c.vx*ca-c.vy*sa-b[6],wy=c.vx*sa+c.vy*ca-b[7],pvx=wx,pvy=wy;c.vx=wx*ca+wy*sa;c.vy=-wx*sa+wy*ca;
+  const cs=Math.cos(b[4]),sn=Math.sin(b[4]),hx=b[2],hy=b[3];
+  for(const lx of CC){const rx=ca*lx,ry=sa*lx,dx=c.x+rx-b[0],dy=c.y+ry-b[1],px=dx*cs+dy*sn,py=-dx*sn+dy*cs,qx=Math.max(-hx,Math.min(hx,px)),qy=Math.max(-hy,Math.min(hy,py)),ex=px-qx,ey=py-qy,d2=ex*ex+ey*ey;
+   if(d2>=CR*CR)continue;let nx,ny,pen;
+   if(d2>1e-8){const d=Math.sqrt(d2);nx=ex/d;ny=ey/d;pen=CR-d}
+   else{const ax=hx-Math.abs(px),ay=hy-Math.abs(py);if(ax<ay){nx=px<0?-1:1;ny=0;pen=CR+ax}else{nx=0;ny=py<0?-1:1;pen=CR+ay}}
+   resp(nx*cs-ny*sn,nx*sn+ny*cs,pen,rx,ry,b[0]+qx*cs-qy*sn,b[1]+qx*sn+qy*cs,ca,sa)}
+  {const qx_=c.vx*ca-c.vy*sa,qy_=c.vx*sa+c.vy*ca,dvx=qx_-pvx,dvy=qy_-pvy;if(b[8]!==undefined&&dvx*dvx+dvy*dvy>.04){const mr=(c.m||1200)/1300;(c.dynHits||(c.dynHits=[])).push([b[8],-dvx*mr,-dvy*mr])}}   // s19b: the velocity the player lost goes to the AI car (citygfx traffic reads + clears c.dynHits)
+  const ux=c.vx*ca-c.vy*sa+b[6],uy=c.vx*sa+c.vy*ca+b[7];c.vx=ux*ca+uy*sa;c.vy=-ux*sa+uy*ca}}
+function collide(dt){c.hitT=Math.max(0,c.hitT-dt);c.dqT=Math.max(0,c.dqT-dt);
+ const ca=Math.cos(c.th),sa=Math.sin(c.th),gx=Math.floor(c.x/GC),gy=Math.floor(c.y/GC),hi=c.z>1.3;
+ if(!hi)for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const cell=grid.get(CK(gx+i,gy+j));if(!cell)continue;
+  for(const t of cell)for(const lx of CC){
+   const rx=ca*lx,ry=sa*lx,dx=c.x+rx-t[0],dy=c.y+ry-t[1],rr=CR+.4*t[2],d2=dx*dx+dy*dy;if(d2>=rr*rr)continue;
+   const d=Math.sqrt(d2)||1e-3;resp(dx/d,dy/d,rr-d,rx,ry,t[0],t[1],ca,sa)}}
+ stamp++;
+ if(!hi&&bgrid.size)boxPass(bgrid,ca,sa,gx,gy);
+ if(c.z>.8&&dgrid.size)boxPass(dgrid,ca,sa,gx,gy);
+ if(c.dyn.length)dynPass(ca,sa)}
 // ignition switch: on -> starter cranks ~0.7 s then engine fires (any gear, like a real car); off -> engine killed, gear stays where it is
 c.toggleEngine=()=>{if(c.run){c.run=false;c.stalled=false;c.ev.push('kill')}else if(c.crank>0){c.crank=0}else if(c.auto&&(c.sel==='D'||c.sel==='R')){c.msg='SHIFT TO P OR N TO START';c.msgT=1.8;c.ev.push('deny')}else{c.crank=.7;c.stalled=false;c.ev.push('crank')}};
 c.setCar=s=>{m=s.m;Iz=1700*s.m/1200;PW=s.pw*1.18;FD=s.fd;GRIP=s.grip;OFF=s.off||s.grip;LIM=c.lim=s.lim;c.spec=s;
@@ -105,7 +127,10 @@ c.control=(I,dt)=>{
  if(I.startEdge){I.startEdge=0;c.toggleEngine()}
  if(c.crank>0){c.crank-=dt;if(c.crank<=0){c.crank=0;c.run=true;c.stalled=false;c.we=Math.max(c.we,100);c.ev.push('fire')}}
  const ca=Math.cos(c.th),sa=Math.sin(c.th);
- const mf=Track.mu(c.x+ca*A,c.y+sa*A),mr=Track.mu(c.x-ca*B,c.y-sa*B);c.muF=mf*(mf<.7?OFF:GRIP);c.muR=mr*(mr<.7?OFF:GRIP);
+ // height (session 14): maps with flyovers provide Track.hgt(x,y,z) = deck height under the car (a car UNDER a deck stays on the ground). c.sl = road slope along the heading (grade force + pitch)
+ if(Track.hgt){const tz=Track.hgt(c.x,c.y,c.z);if(tz>.01&&Math.abs(tz-c.z)<.6)c.z=tz;else c.z+=(tz-c.z)*Math.min(1,dt*10);if(c.z<.01&&tz<.01)c.z=0;
+  const sl=(Track.hgt(c.x+ca*3,c.y+sa*3,c.z)-Track.hgt(c.x-ca*3,c.y-sa*3,c.z))/6;c.sl+=(sl-c.sl)*Math.min(1,dt*8);c.pz=Math.atan(c.sl)}else{c.z=0;c.sl=c.pz=0}
+ const mf=Track.mu(c.x+ca*A,c.y+sa*A),mr=Track.mu(c.x-ca*B,c.y-sa*B);const wg=c.wet||0;c.muF=mf*(mf<.7?OFF:GRIP)*(1-(mf<.7?.1:.22)*wg);c.muR=mr*(mr<.7?OFF:GRIP)*(1-(mr<.7?.1:.22)*wg);   // rain (s19): tarmac grip -22 %, grass / dirt -10 % at full rain
 };
 c.step=(dt,I)=>{
  const sg=c.vx<0?-1:1,vxa=Math.max(Math.abs(c.vx),1.2),ratio=GR[c.gear]*FD;
@@ -130,7 +155,7 @@ c.step=(dt,I)=>{
  const rr=rear(c.wr),fxr=rr[0],fyr=rr[1];c.rhoR=rr[2];
  // body (x fwd, y right, yaw clockwise on screen)
  const cd=Math.cos(c.del),sd=Math.sin(c.del),vs=Math.hypot(c.vx,c.vy);
- const Fx=fxr+fxf*cd-fyf*sd-.39*vs*c.vx-176*T(c.vx/.5),Fy=fyr+fyf*cd+fxf*sd-.39*vs*c.vy-300*T(c.vy/.3);
+ const Fx=fxr+fxf*cd-fyf*sd-.39*vs*c.vx-176*T(c.vx/.5)-m*g*c.sl,Fy=fyr+fyf*cd+fxf*sd-.39*vs*c.vy-300*T(c.vy/.3);
  const Mz=A*(fyf*cd+fxf*sd)-B*fyr-[600,1300,2100][a_]*c.r,axb=Fx/m;
  const nvx=c.vx+(axb+c.vy*c.r)*dt,nvy=c.vy+(Fy/m-c.vx*c.r)*dt;
  c.vx=nvx;c.vy=nvy;c.r+=Mz/Iz*dt;c.axf+=(axb-c.axf)*Math.min(1,dt*15);

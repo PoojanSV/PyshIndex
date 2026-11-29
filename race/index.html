@@ -84,6 +84,7 @@ body.portrait #rotate{display:flex}
 .wheel.on .rim{stroke:#243044}
 body:not(.tw) .wheel{display:none}body.tw .strip{display:none}
 body.tw .shifter{bottom:calc(var(--u)*37 + env(safe-area-inset-bottom));height:calc(var(--u)*31)}
+#trial{position:fixed;top:max(124px,calc(env(safe-area-inset-top) + 118px));left:50%;transform:translateX(-50%);z-index:29;display:none;align-items:center;gap:10px;padding:6px 14px 6px 10px;border-radius:12px;background:rgba(5,9,14,.72);color:#e9fff6;font:700 14px/1.25 system-ui,sans-serif;pointer-events:none;white-space:nowrap;border:1px solid rgba(53,230,160,.55)}#trial small{display:block;font:600 12px ui-monospace,Menlo,Consolas,monospace;color:#9fe9c8}#trial.fl{background:rgba(20,110,70,.85)}#tarr{width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:26px solid #35e6a0;filter:drop-shadow(0 0 4px #35e6a0);transition:transform .08s linear}
 #fps{position:fixed;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:30;padding:3px 9px;border-radius:8px;background:rgba(5,7,13,.65);color:#9f9;font:700 12px/1.3 ui-monospace,Menlo,Consolas,monospace;pointer-events:none;display:none;white-space:nowrap}
 </style></head><body>
 <canvas id="c"></canvas><canvas id="h"></canvas><div id="fps"></div>
@@ -180,6 +181,7 @@ body.tw .shifter{bottom:calc(var(--u)*37 + env(safe-area-inset-bottom));height:c
  <button class="mi" data-opt="fps">Show FPS <b></b></button>
  <button class="mi" data-opt="cap">Frame rate limit <b></b></button>
  <button class="mi" data-opt="dyn">Dynamic resolution <b></b></button>
+ <button class="mi" data-opt="rain">Weather <b></b></button>
  <div class="hint" style="font-size:12px;color:#8a97ab;padding:0 4px">Low = no shadows, lower resolution, one headlight, shorter view distance. Antialiasing is only on High and applies after reloading the page.</div>
  <button class="mi" data-opt="fs">Fullscreen on first input <b></b></button>
  <button class="mi" data-act="fsnow">⛶ Toggle fullscreen now <small>(F)</small></button>
@@ -192,8 +194,8 @@ body.tw .shifter{bottom:calc(var(--u)*37 + env(safe-area-inset-bottom));height:c
 
 <section id="p-controls" class="panel" hidden>
  <h2>CONTROLS</h2>
- <div class="ctl"><b>Gamepad</b><br>Left stick: H-pattern (↖1 ↙2 ↑3 ↓4 ↗5 ↘R, the gear latches, sideways = neutral)<br>Right stick: steering · L2 clutch · R2 throttle · R1 brake · L1 high beam (hold)<br>A engine on/off · R3 (press right stick) back on track · B pause · X time of day (night · dusk · day) · Y camera · Back/Select clutch mode · Start restart</div>
- <div class="ctl"><b>Keyboard (PC)</b><br>W / ↑ throttle · S / ↓ / Space brake · A D / ← → steer · Shift clutch<br><kbd>1</kbd>-<kbd>5</kbd> gears · <kbd>R</kbd> reverse · <kbd>N</kbd> neutral · <kbd>Z</kbd> / <kbd>X</kbd> shift down / up one gear<br>E engine on/off · B back on track · L high beam (hold) · V time of day (night · dusk · day) · C camera · T clutch mode · P restart · F fullscreen · Esc pause</div>
+ <div class="ctl"><b>Gamepad</b><br>Left stick: H-pattern (↖1 ↙2 ↑3 ↓4 ↗5 ↘R, the gear latches, sideways = neutral)<br>Right stick: steering · L2 clutch · R2 throttle · R1 brake · L1 high beam (hold)<br>A engine on/off · D-pad left city checkpoint run · R3 (press right stick) back on track · B pause · X time of day (night · dusk · day) · Y camera · Back/Select clutch mode · Start restart</div>
+ <div class="ctl"><b>Keyboard (PC)</b><br>W / ↑ throttle · S / ↓ / Space brake · A D / ← → steer · Shift clutch<br><kbd>1</kbd>-<kbd>5</kbd> gears · <kbd>R</kbd> reverse · <kbd>N</kbd> neutral · <kbd>Z</kbd> / <kbd>X</kbd> shift down / up one gear<br>E engine on/off · B back on track · L high beam (hold) · V time of day (night · dusk · day) · C camera · T clutch mode · P restart · F fullscreen · Esc pause<br><kbd>G</kbd> city checkpoint run: 5 beacons, arrow + timer, best time saved</div>
  <div class="ctl"><b>Automatic gearbox (Settings → Gearbox)</b><br>Selector <b>P R N D</b>. Keyboard: Z / X step through P-R-N-D · R reverse · N neutral · H park · 1-5 drive. Pad: flick the left stick down / up. Touch: tap P R N D.<br>Hold the <b>brake</b> to leave P. R / P only when (almost) stopped. Start the engine in P or N. No clutch needed: the box creeps, launches, shifts and kicks down by itself.</div>
 <div class="ctl"><b>Touch (phone / tablet)</b><br>Left thumb: turn the steering wheel (drag round it; it springs back to centre; Settings → Touch steering switches to a slide strip), tap a gear on the H-shifter (tap N for neutral).<br>Right thumb: GAS, BRAKE and CLUTCH pedals (multi-touch works).<br>Top row: pause · camera · time of day · high beam (hold) · restart · engine switch.<br>Settings → <i>Gearbox: Automatic</i> drives for you (tap any gear = D, R, N). Settings → <i>Touch clutch</i>: Auto dips the clutch when you pick a gear and slips it for launches; Manual = you hold CLUTCH yourself.</div>
  <div class="ctl"><b>Engine &amp; gears</b><br>Press the clutch fully before selecting a gear, or the box grinds. If you stall, the engine just cuts out and the gear stays where it is: clutch in, press E / A (or click the ENGINE switch) to restart in any gear.</div>
@@ -222,5 +224,5 @@ body.tw .shifter{bottom:calc(var(--u)*37 + env(safe-area-inset-bottom));height:c
 </section>
 </div>
 
-<script src="three.min.js"></script><script src="track.js"></script><script src="city.js"></script><script src="cfg.js"></script><script src="input.js"></script><script src="physics.js"></script><script src="render.js"></script><script src="citygfx.js"></script><script src="hud.js"></script><script src="touch.js"></script><script src="menu.js"></script><script src="net.js"></script><script src="main.js"></script>
+<script src="three.min.js"></script><script src="track.js"></script><script src="city.js"></script><script src="cfg.js"></script><script src="input.js"></script><script src="physics.js"></script><script src="damage.js"></script><script src="render.js"></script><script src="citygfx.js"></script><script src="hud.js"></script><script src="bigmap.js"></script><script src="trial.js"></script><script src="touch.js"></script><script src="menu.js"></script><script src="net.js"></script><script src="main.js"></script>
 </body></html>

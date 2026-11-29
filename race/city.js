@@ -34,7 +34,7 @@ class SegGrid{constructor(){this.m=new Map()}
  any(x,y,test){const cx=Math.floor(x/32),cy=Math.floor(y/32);
   for(let i=cx-1;i<=cx+1;i++)for(let j=cy-1;j<=cy+1;j++){const l=this.m.get(i*100003+j);if(!l)continue;
    for(let q=0;q<l.length;q+=2){const r=l[q],s=l[q+1],p=r.pts,a=p[s],b=p[(s+1)%p.length],dx=b[0]-a[0],dy=b[1]-a[1];
-    let t=((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1);t=t<0?0:t>1?1:t;if(test(r,Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy)-r.w/2))return true}}return false}
+    let t=((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1);t=t<0?0:t>1?1:t;if(test(r,Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy)-r.w/2,s,t))return true}}return false}
  near(x,y){let best=null,be=1e9;const cx=Math.floor(x/32),cy=Math.floor(y/32);
   for(let i=cx-1;i<=cx+1;i++)for(let j=cy-1;j<=cy+1;j++){const l=this.m.get(i*100003+j);if(!l)continue;
    for(let q=0;q<l.length;q+=2){const r=l[q],s=l[q+1],p=r.pts,a=p[s],b=p[(s+1)%p.length],dx=b[0]-a[0],dy=b[1]-a[1];
@@ -135,11 +135,85 @@ for(let i=-6;i<6;i++)for(let j=-6;j<6;j++){const x_=0;const ids=[[i,j],[i+1,j],[
   let dead=R()<.3;if(!ea){pts.reverse();dead=true}else if(!eb)dead=true;if(dead){const keep=Math.max(6,Math.floor(pts.length*(.55+R()*.3)));pts=pts.slice(0,keep)}
   const r=addRoad('loc',pts,false,0,'Street '+(++ln));r.dead=dead}}
 
+// ---- C10.1 flyovers (session 14): a stretch of a diagonal boulevard is LIFTED over the road it crosses. The deck FOLLOWS the boulevard centre line: the road itself rises
+// (smoothstep ramps `BR.ramp` m long, flat deck, deck top `BR.h` m, max grade ~6.8 %). The ground-level road is NOT drawn there (citygfx uses `liftAt`). Local streets that touch a lifted stretch are removed.
+// bridge = {id,kind:'fly'|'over',name,road,d0,d1 (lifted range, arclength on road),ramp,h (deck top),w,dX (crossing point),hs (half span between the crossing piers),cross:{x,y,road,ang},samples}
+const bridges=[],SM=t=>t<=0?0:t>=1?1:t*t*(3-2*t),BR={ramp:150,flat:40,h:6.8,fill:3.4};
+const cumLen=r=>{const s=[0];for(let i=1;i<r.pts.length;i++)s.push(s[i-1]+Math.hypot(r.pts[i][0]-r.pts[i-1][0],r.pts[i][1]-r.pts[i-1][1]));return s};
+const ptAt=(r,s,d)=>{d=Math.max(0,Math.min(s[s.length-1]-1e-6,d));let lo=0,hi=s.length-1;while(hi-lo>1){const m=lo+hi>>1;if(s[m]<=d)lo=m;else hi=m}
+ const a=r.pts[lo],b=r.pts[lo+1],l=s[lo+1]-s[lo]||1,t=(d-s[lo])/l,tx=(b[0]-a[0])/l,ty=(b[1]-a[1])/l;return{x:a[0]+(b[0]-a[0])*t,y:a[1]+(b[1]-a[1])*t,tx,ty,h:Math.atan2(ty,tx)}};
+function roadsNear(x,y,self,m){const out=[];for(const r of roads){if(r===self)continue;if(x<r.bb[0]-m-20||x>r.bb[2]+m+20||y<r.bb[1]-m-20||y>r.bb[3]+m+20)continue;const p=r.pts,n=p.length,end=r.closed?n:n-1;
+ for(let i=0;i<end;i++){const a=p[i],b=p[(i+1)%n],dx=b[0]-a[0],dy=b[1]-a[1];let t=((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1);t=t<0?0:t>1?1:t;if(Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy)-r.w/2<m){out.push(r);break}}}return out}
+const segX=(a,b,c,d)=>{const r=b[0]-a[0],s=b[1]-a[1],u=d[0]-c[0],v=d[1]-c[1],den=r*v-s*u;if(Math.abs(den)<1e-9)return null;const t=((c[0]-a[0])*v-(c[1]-a[1])*u)/den,w=((c[0]-a[0])*s-(c[1]-a[1])*r)/den;return t<0||t>1||w<0||w>1?null:{t,w}};
+const liftAt=(r,d)=>{let h=0;if(r.br)for(const b of r.br){const v=b.h*SM((d-b.d0)/b.ramp)*SM((b.d1-d)/b.ramp);if(v>h)h=v}return h};
+// validate a lifted stretch centred on the crossing at arclength dX (kill = loc streets to delete). returns null when the site is not clean
+function planStretch(R,s,dX,X,ang,ramp,flat,h){const half=ramp+flat,samples=[],kill=new Set();let h0=ptAt(R,s,dX).h,dev=0;
+ if(dX-half-12<0||dX+half+12>s[s.length-1])return null;
+ for(let q=-half-12;q<=half+12;q+=6){const p=ptAt(R,s,dX+q);let dv=Math.abs(p.h-h0);dv=Math.min(dv,2*Math.PI-dv);if(dv>dev)dev=dv;if(dev>.26)return null;if(Math.abs(q)<=half)samples.push([p.x,p.y]);
+  for(const o of roadsNear(p.x,p.y,R,R.w/2+5)){if(o===X){if(Math.abs(q)>flat+6)return null}else if(o.type==='loc')kill.add(o);else return null}}
+ return{samples,kill,dev}}
+{const nodePts=nodes.filter(n=>n.deg>0),cands=[],rd=roads.filter(r=>r.type==='art'||r.type==='dia');
+ for(const R of rd){const s=cumLen(R);
+  for(const o of rd){if(o===R)continue;if(o.bb[0]>R.bb[2]||o.bb[2]<R.bb[0]||o.bb[1]>R.bb[3]||o.bb[3]<R.bb[1])continue;
+   for(let i=0;i<R.pts.length-1;i++)for(let j=0;j<o.pts.length-1;j++){const q=segX(R.pts[i],R.pts[i+1],o.pts[j],o.pts[j+1]);if(!q)continue;
+    const x=R.pts[i][0]+(R.pts[i+1][0]-R.pts[i][0])*q.t,y=R.pts[i][1]+(R.pts[i+1][1]-R.pts[i][1])*q.t;if(nodePts.some(n=>Math.hypot(n.x-x,n.y-y)<45))continue;
+    const h1=Math.atan2(R.pts[i+1][1]-R.pts[i][1],R.pts[i+1][0]-R.pts[i][0]),h2=Math.atan2(o.pts[j+1][1]-o.pts[j][1],o.pts[j+1][0]-o.pts[j][0]);let da=Math.abs(h1-h2)%Math.PI;da=Math.min(da,Math.PI-da);if(da<.6)continue;
+    cands.push({R,s,o,x,y,dX:s[i]+(s[i+1]-s[i])*q.t,ang:da})}}}
+ cands.sort((a,b)=>b.ang-a.ang);
+ for(const c of cands){if(bridges.length>=5)break;if(c.R.type!=='dia'&&c.R.type!=='art')continue;
+  // profiles tried in order: long gentle ramps first, then shorter / lower decks (clearance stays >= 4.8 m under the slab, grade <= ~8.6 %)
+  let pl=null,pf=null;for(const q of [[BR.ramp,BR.h],[125,6.4],[105,6.0]]){pl=planStretch(c.R,c.s,c.dX,c.o,c.ang,q[0],BR.flat,q[1]);if(pl){pf=q;break}}if(!pl)continue;
+  let clash=false;for(const b of bridges){for(const p of b.samples){for(const q of pl.samples)if(Math.hypot(p[0]-q[0],p[1]-q[1])<60){clash=true;break}if(clash)break}if(clash)break}if(clash)continue;
+  const hs=Math.min(40,(c.o.w/2+5.5)/Math.max(.55,Math.sin(c.ang))+1),b={id:bridges.length+1,kind:'fly',name:'Flyover '+(bridges.length+1),road:c.R,d0:c.dX-pf[0]-BR.flat,d1:c.dX+pf[0]+BR.flat,ramp:pf[0],h:pf[1],w:c.R.w,dX:c.dX,hs,cross:{x:c.x,y:c.y,road:c.o,ang:c.ang},samples:pl.samples};
+  bridges.push(b);(c.R.br=c.R.br||[]).push(b);for(const k of pl.kill){const ix=roads.indexOf(k);if(ix>=0)roads.splice(ix,1)}}
+ // per-vertex lift (read by citygfx / physics): r.cs = arclength, r.lf[i] = deck height at vertex i
+ for(const r of roads)if(r.br){r.cs=cumLen(r);r.lf=r.pts.map((p,i)=>liftAt(r,r.cs[i]))}}
+// ---- C10.7 overbridges (session 15): a NEW straight link road leaves an existing road, climbs (smoothstep ramps) and crosses OVER the ring highway on a short deck, then comes down and
+// ends in a dead-end farm track outside the ring. Same bridge record as the flyovers (kind 'over'): the whole ramp / deck / pier / rail machinery below is shared. Deterministic (no R() draws -> the rest of the world is unchanged).
+{const OB={ramp:125,flat:28,h:6.4,w:11,tail:60},LOUT=OB.ramp+OB.flat+OB.tail,LIN=430,MAXN=5;let nOver=0;
+ const tryAt=k=>{const C=ring[k],a=ring[(k+4)%RN],c=ring[(k+RN-4)%RN],t=norm(a[0]-c[0],a[1]-c[1]),n=[t[1],-t[0]];
+  // inner end: first road met going inward from the ring (must be an avenue / boulevard / street, 175..400 m in, not too oblique)
+  const A=[C[0],C[1]],B=[C[0]-n[0]*LIN,C[1]-n[1]*LIN];let best=null;
+  for(const o of roads){if(o===hwy)continue;if(Math.max(A[0],B[0])<o.bb[0]-20||Math.min(A[0],B[0])>o.bb[2]+20||Math.max(A[1],B[1])<o.bb[1]-20||Math.min(A[1],B[1])>o.bb[3]+20)continue;
+   for(let j=0;j<o.pts.length-1;j++){const q=segX(A,B,o.pts[j],o.pts[j+1]);if(!q)continue;const dd=q.t*LIN;if(dd<30)continue;if(!best||dd<best.dd){const hh=Math.atan2(o.pts[j+1][1]-o.pts[j][1],o.pts[j+1][0]-o.pts[j][0]);best={dd,o,sn:Math.abs(Math.sin(hh-Math.atan2(-n[1],-n[0])))}}}}
+  if(!best||!(best.o.type==='art'||best.o.type==='dia'||best.o.type==='loc')||best.dd<OB.ramp+OB.flat+22||best.dd>400||best.sn<.5)return null;
+  const dX=best.dd,X=[C[0]-n[0]*dX,C[1]-n[1]*dX],E=[C[0]+n[0]*(LOUT-30),C[1]+n[1]*(LOUT-30)];
+  const raw=resample([X,E],10,false),samples=[],len=dX+LOUT-30;
+  // clear corridor: nothing but the ring itself (|q|<24) and the road we start from (first 25 m) within the footprint
+  for(let q=-dX;q<=LOUT-30;q+=6){const x=C[0]+n[0]*q,y=C[1]+n[1]*q;
+   for(const o of roadsNear(x,y,null,OB.w/2+5)){if(o===hwy){if(Math.abs(q)>24)return null}else if(o===best.o){if(q>-dX+30)return null}else return null}
+   if(Math.abs(q)<=OB.ramp+OB.flat)samples.push([x,y])}
+  for(const b of bridges)for(const p of b.samples){for(const q of samples)if(Math.hypot(p[0]-q[0],p[1]-q[1])<70)return null}
+  return{C,n,dX,X,E,samples,best}};
+ const tgt=[.05,.25,.45,.65,.85];
+ for(const f of tgt){if(nOver>=MAXN)break;const k0=Math.floor(f*RN),span=Math.floor(RN*.1);let pl=null;
+  for(let o=0;o<span&&!pl;o+=3){pl=tryAt((k0+o)%RN)}
+  if(!pl)continue;nOver++;
+  const r=addRoad('art',resample([pl.X,pl.E],10,false),false,OB.w,'Link Road '+nOver);r.dead=true;r.link=true;
+  const s=cumLen(r),dX=pl.dX,hs=(hwy.w/2+5.5)+1,
+   b={id:bridges.length+1,kind:'over',name:'Overbridge '+nOver,road:r,d0:dX-OB.ramp-OB.flat,d1:dX+OB.ramp+OB.flat,ramp:OB.ramp,h:OB.h,w:OB.w,dX,hs,cross:{x:pl.C[0],y:pl.C[1],road:hwy,ang:Math.PI/2},samples:pl.samples};
+  bridges.push(b);r.br=[b];r.cs=s;r.lf=r.pts.map((q,i)=>liftAt(r,s[i]))}}
+// per-vertex lift for ANY road carrying a bridge (flyover roads were done above; this is idempotent)
+for(const r of roads)if(r.br&&!r.lf){r.cs=cumLen(r);r.lf=r.pts.map((p,i)=>liftAt(r,r.cs[i]))}
+
+// height query for physics: deck height at (x,y) for a car at height z. A car UNDER a deck (deck more than 1.6 m above it) is not lifted; ramps are entered from the ground.
+const hgrid=new Map();
+function buildHgrid(){hgrid.clear();for(const b of bridges){const r=b.road,s=r.cs,m=b.w/2+4;
+ for(let i=0;i<r.pts.length-1;i++){if(s[i+1]<b.d0-14||s[i]>b.d1+14)continue;const a=r.pts[i],c=r.pts[i+1],e={b,r,i,ax:a[0],ay:a[1],dx:c[0]-a[0],dy:c[1]-a[1],l2:(c[0]-a[0])**2+(c[1]-a[1])**2||1,len:Math.hypot(c[0]-a[0],c[1]-a[1])};
+  for(let cx=Math.floor((Math.min(a[0],c[0])-m)/12);cx<=Math.floor((Math.max(a[0],c[0])+m)/12);cx++)for(let cy=Math.floor((Math.min(a[1],c[1])-m)/12);cy<=Math.floor((Math.max(a[1],c[1])+m)/12);cy++){const k=cx*100003+cy;let l=hgrid.get(k);if(!l)hgrid.set(k,l=[]);l.push(e)}}}}
+buildHgrid();
+// nearest deck entry within `m` metres of the deck edge: returns {b,h} (h = deck height there) or null
+function deckAt(x,y,m,z){const l=hgrid.get(Math.floor(x/12)*100003+Math.floor(y/12));if(!l)return null;let best=null;
+ for(const e of l){let t=((x-e.ax)*e.dx+(y-e.ay)*e.dy)/e.l2;t=t<0?0:t>1?1:t;const ex=x-e.ax-t*e.dx,ey=y-e.ay-t*e.dy,lim=e.b.w/2+m;if(ex*ex+ey*ey>lim*lim)continue;
+  const h=liftAt(e.r,e.r.cs[e.i]+t*e.len); /* exact smoothstep height, NOT the 10 m linear vertex interpolation (that gave a slope step every 10 m = humpy ride) */if(z!==undefined&&h>z+1.6)continue;const d2=ex*ex+ey*ey;if(!best||d2<best.d2-1e-6||(d2<best.d2+1e-6&&h>best.h))best={b:e.b,h,d2}}return best}  /* NEAREST segment wins (the old 'highest h' picked the NEXT vertex up to ~6 m early = a height step every 10 m) */
+const hgt=(x,y,z)=>{const d=deckAt(x,y,.8,z);return d?d.h:0};
+
 // ---- C2.7 query grid
 const grid=new SegGrid();roads.forEach(r=>grid.add(r));
 const rEdge=(x,y)=>grid.near(x,y);
 // covers(x,y,self): is this point inside the asphalt of ANOTHER road of equal or higher rank? (junction clipping for lane paint)
-const covers=(x,y,self,all)=>grid.any(x,y,(r,e)=>r!==self&&e<(all?.4:-.25)&&(all||TY[r.type].rank>=TY[self.type].rank));
+const lifted=(r,s,t)=>r.lf&&r.lf[s]+(r.lf[s+1]-r.lf[s])*t>.5;
+const covers=(x,y,self,all)=>grid.any(x,y,(r,e,s,t)=>r!==self&&e<(all?.4:-.25)&&(all||TY[r.type].rank>=TY[self.type].rank)&&!lifted(r,s,t));
 const dist=(x,y)=>{const q=grid.near(x,y);return q?q.e:99};
 const ponds=[]; // C6: park ponds {x,y,rx,ry,th,R2}, filled in init()
 const pondAt=(x,y)=>{for(const p of ponds){const dx=x-p.x,dy=y-p.y;if(dx*dx+dy*dy>p.R2)continue;const c=Math.cos(p.th),sn=Math.sin(p.th),u=(dx*c+dy*sn)/p.rx,v=(-dx*sn+dy*c)/p.ry;if(u*u+v*v<1)return p}return null};
@@ -147,7 +221,7 @@ const mu=(x,y)=>{const q=grid.near(x,y);if(!q||q.e>3.2)return ponds.length&&pond
 const zone=(x,y)=>{const r=Math.hypot(x,y);if(r>ringR(Math.atan2(y,x))-18)return'out';const n=fbm(x/260+3,y/260+9,5);
  if(r<330+160*(n-.5))return'down';if(r<760+220*(n-.5))return'mid';const m=fbm(x/380+40,y/380+2,9);return m>.64?'ind':m<.27?'park':'house'};
 const ZN={out:'Countryside',down:'Downtown',mid:'Mid-rise district',ind:'Industrial area',park:'Park land',house:'Suburbs'};
-function where(x,y){const q=grid.near(x,y);if(q&&q.e<0)return q.r.name;if(q&&q.e<3.2)return q.r.type==='hwy'?'Highway shoulder':'Sidewalk';if(ponds.length&&(!q||q.e>=3.2)&&pondAt(x,y))return'Pond';return ZN[zone(x,y)]}
+function where(x,y,z){if(z>1.2){const d=deckAt(x,y,.8,z);if(d)return d.b.name+' ('+d.b.road.name+')'}const q=grid.near(x,y);if(q&&q.e<0)return q.r.name;if(q&&q.e<3.2)return q.r.type==='hwy'?'Highway shoulder':'Sidewalk';if(ponds.length&&(!q||q.e>=3.2)&&pondAt(x,y))return'Pond';return ZN[zone(x,y)]}
 // back-on-track: nearest road centre line, in the lane of the travel direction closest to the car's heading `th`
 function nearest(x,y,th){let q=grid.near(x,y);
  if(!q){let b=1e18;for(const r of roads)for(let i=0;i<r.pts.length;i++){const p=r.pts[i],d=(p[0]-x)**2+(p[1]-y)**2;if(d<b){b=d;q={r,i,t:0}}}}
@@ -232,6 +306,10 @@ function init(){
  // parked cars are oriented boxes in `boxes`. Drawn by citygfx.js from `props` ({k,x,y,th,...}).
  {const Rp=rng(55501),rp=(a,b)=>a+Rp()*(b-a),PC=[[.75,.1,.1],[.1,.25,.6],[.85,.85,.85],[.08,.08,.1],[.55,.56,.6],[.8,.7,.2],[.15,.45,.25],[.5,.12,.2],[.9,.5,.1]];
   const nearOther=(x,y,r,m)=>grid.any(x,y,(q,e)=>q!==r&&e<m);
+  // C8.7 ring highway lamps: outside the guardrail (16.3 m from the centre line), both sides, ~66 m apart per side, arm over the carriageway. Skipped at ramp mouths and under bridge decks.
+  {let acc=0,side0=1;for(let i=0;i<RN;i++){const a=ring[i],b=ring[(i+1)%RN],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy);acc+=l;if(acc<66)continue;acc=0;side0=-side0;
+    for(const sd of[side0,-side0]){const nx=-dy/l*sd,ny=dx/l*sd,x=(a[0]+b[0])/2+nx*16.3,y=(a[1]+b[1])/2+ny*16.3;
+     if(grid.any(x,y,(q,e)=>q.type==='ramp'&&e<10)||(hgt(x,y,99)>.5))continue;props.push({k:'lamp',x,y,th:Math.atan2(ny,nx),h:10.2,arm:3.4});posts.push([x,y,.3])}}}
   for(const r of roads){if(r.type!=='art'&&r.type!=='dia'&&r.type!=='loc')continue;const tot=r.cs[r.cs.length-1],h=r.w/2;
    // lamps: alternate sides, ~46 m apart (boulevards both sides), street trees in suburbs / mid-rise, bins + hydrants now and then
    let k=0;for(let d=rp(8,30);d<tot-10;d+=rp(40,52),k++){const q=pointAt(r,d),zn=zone(q.x,q.y);if(zn==='out'||zn==='park')continue;
@@ -353,8 +431,47 @@ function init(){
      const nt=Math.floor(r6(8,16)),rw=r6(18,38);for(let k=0;k<nt;k++){const a=r6(0,TAU),d=Math.sqrt(R6())*rw;trees.push([c.x+Math.cos(a)*d,c.y+Math.sin(a)*d,r6(.8,1.7),1])}}}}
   Track.paths=paths;Track.benches=benches;Track.bushes=bushes;Track.lots=lots;Track.fields=fields;Track.farms=farms;Track.ponds=ponds;
   info_.parks=paths.length;info_.ponds=ponds.length;info_.lots=lots.length;info_.fields=fields.length;info_.farms=farms.length}
+ bridgeStructure();
  info_.buildings=buildings.length;info_.props=props.length}
 const info_={};
+// ---- C10.4 bridge structure data (called from init() after everything else exists): clear the footprint, then add rails (deck layer), retaining walls, abutments and piers (ground layer)
+// deckBoxes = rails, only active while the car is on a deck (Car.z > .8); ground boxes (walls, piers) are ignored while the car is high (Car.z > 1.3). b.piers = [{d,x,y,th,h}], b.fillA / b.fillB = where the solid fill ends.
+const deckBoxes=[],foot=[];
+function bridgeStructure(){
+ const inFoot=(x,y)=>{const d=deckAt(x,y,3);return d&&d.h>.3};
+ for(let i=props.length-1;i>=0;i--)if(inFoot(props[i].x,props[i].y))props.splice(i,1);
+ for(let i=posts.length-1;i>=0;i--)if(inFoot(posts[i][0],posts[i][1]))posts.splice(i,1);
+ for(let i=trees.length-1;i>=0;i--)if(inFoot(trees[i][0],trees[i][1]))trees.splice(i,1);
+ const bset=new Set(barriers.map(q=>q.b));
+ for(let i=boxes.length-1;i>=0;i--)if(!bset.has(boxes[i])&&inFoot(boxes[i][0],boxes[i][1]))boxes.splice(i,1);
+ for(const b of bridges){const r=b.road,s=r.cs,hw=b.w/2;b.piers=[];
+  let dFA=b.d0,dFB=b.d1;for(let d=b.d0;d<=b.dX;d+=1)if(liftAt(r,d)>=BR.fill){dFA=d;break}for(let d=b.d1;d>=b.dX;d-=1)if(liftAt(r,d)>=BR.fill){dFB=d;break}b.fillA=dFA;b.fillB=dFB;
+  for(let d=b.d0;d<b.d1-1;d+=6){const d2=Math.min(b.d1,d+6),pa=ptAt(r,s,d),pb=ptAt(r,s,d2),hm=liftAt(r,(d+d2)/2);if(hm<.45)continue;
+   const th=Math.atan2(pb.y-pa.y,pb.x-pa.x),l=Math.hypot(pb.x-pa.x,pb.y-pa.y),nx=-Math.sin(th),ny=Math.cos(th),mx=(pa.x+pb.x)/2,my=(pa.y+pb.y)/2;
+   for(const sd of [1,-1]){const o=hw+.3,bx=[mx+nx*sd*o,my+ny*sd*o,l/2+.1,.25,th];deckBoxes.push(bx);if(hm>.6&&hm<BR.fill+.4)boxes.push(bx.slice())}}
+  for(const d of [dFA,dFB]){const p=ptAt(r,s,d);boxes.push([p.x,p.y,.4,hw+.55,p.h])}
+  const st=[b.dX-b.hs,b.dX+b.hs];for(let k=1;k<9;k++){const a=b.dX-b.hs-24*k,c=b.dX+b.hs+24*k;if(a>dFA+10)st.push(a);if(c<dFB-10)st.push(c)}
+  for(const d of st){const p=ptAt(r,s,d),th=p.h,nx=-Math.sin(th),ny=Math.cos(th),h=liftAt(r,d);b.piers.push({d,x:p.x,y:p.y,th,h});
+   for(const sd of [1,-1])boxes.push([p.x+nx*sd*(hw-1.8),p.y+ny*sd*(hw-1.8),.75,.75,th])}}
+ // C10.9 dead-end barrier across each Link Road tail (striped fence + barrels + cones, fence collides)
+ for(const r of roads){if(!r.link)continue;const P=r.pts,n=P.length,e=P[n-1],q=P[n-4],h=Math.atan2(e[1]-q[1],e[1]===q[1]&&e[0]===q[0]?1:e[0]-q[0]),c=Math.cos(h),sn=Math.sin(h),ex=e[0]-c*8,ey=e[1]-sn*8,ph=h+Math.PI/2;
+  for(let i=-2;i<=2;i++){const o=i*2.4,x=ex-sn*o,y=ey+c*o;props.push({k:'rwb',x,y,th:ph,len:2.4});boxes.push([x,y,1.2,.12,ph])}
+  for(const o of [-6.4,6.4]){const x=ex-sn*o,y=ey+c*o;props.push({k:'barrel',x,y});posts.push([x,y,.7])}
+  for(let i=0;i<5;i++){const o=(i-2)*2.6,d=7+(i%2)*3.5,x=ex-c*d-sn*o,y=ey-sn*d+c*o;props.push({k:'cone',x,y});posts.push([x,y,.5])}}
+ // C10.7b footbridges: visual-only concrete spans over avenues / boulevards (deck 5.2 m up, stair towers collide on the ground, nothing collides up on the deck)
+ {const hs01=(a,b)=>{const v=Math.sin(a*91.7+b*47.3+5.1)*43758.5453;return v-Math.floor(v)};let nf=0;const placed=[];
+  for(const r of roads){if(nf>=7)break;if(r.type!=='art'&&r.type!=='dia'||r.link)continue;const cs=cumLen(r);
+   for(let d=70;d<cs[cs.length-1]-70&&nf<7;d+=30){if(hs01(r.id,Math.floor(d/30))>.22)continue;
+    const p=ptAt(r,cs,d),pa=ptAt(r,cs,d-28),pb=ptAt(r,cs,d+28);let dv=Math.abs(pa.h-pb.h);dv=Math.min(dv,2*Math.PI-dv);if(dv>.1)continue;
+    const z=zone(p.x,p.y);if(z==='out'||z==='park')continue;if(roadsNear(p.x,p.y,r,38).length)continue;
+    if(placed.some(q=>Math.hypot(q[0]-p.x,q[1]-p.y)<200))continue;
+    if(bridges.some(b=>b.samples.some(q=>Math.hypot(q[0]-p.x,q[1]-p.y)<80)))continue;
+    const nx=-Math.sin(p.h),ny=Math.cos(p.h),off=r.w/2+3.4,T=[[p.x+nx*off,p.y+ny*off],[p.x-nx*off,p.y-ny*off]];
+    const bad=T.some(t=>boxes.some(b=>Math.hypot(b[0]-t[0],b[1]-t[1])<3.6+Math.max(b[2],b[3]))||posts.some(b=>Math.hypot(b[0]-t[0],b[1]-t[1])<3.6)||trees.some(b=>Math.hypot(b[0]-t[0],b[1]-t[1])<4.2)||props.some(b=>b.k==='car'&&Math.hypot(b.x-t[0],b.y-t[1])<5));
+    if(bad)continue;
+    foot.push({x:p.x,y:p.y,th:p.h+Math.PI/2,h:p.h,hx:off+1.3,road:r.id,name:'Footbridge '+(foot.length+1),tw:T});placed.push([p.x,p.y]);nf++;
+    for(const t of T)boxes.push([t[0],t[1],1.3,1.3,p.h])}}}}
+
 
 // ---- mini-map (car-centred window, north-up): roads drawn by type
 const mini={local:true,range:760,draw(g,tx,ty,sc,day,car,x0,y0,w,hh){
@@ -362,7 +479,14 @@ const mini={local:true,range:760,draw(g,tx,ty,sc,day,car,x0,y0,w,hh){
  const vis=roads.filter(r=>r.bb[2]>cx-hx&&r.bb[0]<cx+hx&&r.bb[3]>cy-hy&&r.bb[1]<cy+hy);g.lineJoin=g.lineCap='round';
  const pass=(cas)=>{for(const r of vis){const col=r.type==='hwy'?(cas?(day?'#8a5a10':'#5a4012'):(day?'#f2b43c':'#b8862a')):cas?(day?'#8a93a3':'#161b24'):(day?'#fff':'#4a5468');
   g.strokeStyle=col;g.lineWidth=Math.max(r.type==='loc'?1.2:1.6,r.w*sc)+(cas?1.6:0);g.beginPath();r.pts.forEach((p,i)=>i?g.lineTo(tx(p[0]),ty(p[1])):g.moveTo(tx(p[0]),ty(p[1])));if(r.closed)g.closePath();g.stroke()}};
- pass(true);pass(false)}};
+ pass(true);pass(false);
+ // C10.8 bridges: orange casing + light deck line so flyovers / overbridges stand out on the map
+ for(const b of bridges){const sm=b.samples;if(!sm||sm.length<2)continue;let seen=false;for(const q of sm)if(Math.abs(q[0]-cx)<hx&&Math.abs(q[1]-cy)<hy){seen=true;break}if(!seen)continue;
+  const path=()=>{g.beginPath();sm.forEach((q,i)=>i?g.lineTo(tx(q[0]),ty(q[1])):g.moveTo(tx(q[0]),ty(q[1])));g.stroke()};
+  g.strokeStyle='#ff7a1a';g.lineWidth=Math.max(3.4,b.w*sc+2.6);path();g.strokeStyle=day?'#fffbe8':'#d6d2b8';g.lineWidth=Math.max(1.8,b.w*sc*.8);path()}
+ // M2 (s20): checkpoint-run beacon on the mini-map; off-window targets are pinned to the edge so the dot also points the way
+ if(typeof Trial!=='undefined'&&Trial.on){const mx=x0+w/2,my=y0+hh/2;let vx=tx(Trial.tx)-mx,vy=ty(Trial.ty)-my;const k=Math.min(1,(w/2-8)/(Math.abs(vx)||1e-6),(hh/2-8)/(Math.abs(vy)||1e-6));vx*=k;vy*=k;const pu=1+.2*Math.sin(performance.now()/200);
+  g.fillStyle='rgba(53,230,160,.3)';g.beginPath();g.arc(mx+vx,my+vy,8*pu,0,7);g.fill();g.fillStyle='#35e6a0';g.strokeStyle='#05120c';g.lineWidth=1.5;g.beginPath();g.arc(mx+vx,my+vy,4.2,0,7);g.fill();g.stroke()}}};
 
 // ---- C2.9 audit (node test + shown in the log): lengths, longest straight, connectivity, loose road ends
 function audit(){const out={roads:roads.length,km:{}};for(const t in TY)out.km[t]=+(roads.filter(r=>r.type===t).reduce((a,r)=>a+r.len,0)/1000).toFixed(2);
@@ -379,6 +503,6 @@ function audit(){const out={roads:roads.length,km:{}};for(const t in TY)out.km[t
 
 const kmTot=roads.reduce((a,r)=>a+r.len,0)/1000;
 return{id:'city',name:'Big City',desc:'A big free-roam city, about 2.7 km across: a six-lane ring highway with interchanges, avenues, side streets and roundabouts. Uneven, patchy and lived-in rather than perfect. Buildings, parked cars, street furniture, traffic lights, road-works and billboards included (more props, parks and night lighting are still coming).',lap:false,
- info:[['Type','Free roam city'],['Size','~2.7 km across'],['Roads',kmTot.toFixed(0)+' km'],['Highway','6 lanes, '+(hwy.len/1000).toFixed(1)+' km ring']],
- boxes,trees,posts,props,barriers,islands,buildings,bprops,ponds,init,TY,start,roads,ring,nodes,inter,TY,ringR,zone,rEdge,covers,where,dist,mu,nearest,mini,audit,ready:true}})();
+ info:[['Type','Free roam city'],['Size','~2.7 km across'],['Roads',kmTot.toFixed(0)+' km'],['Highway','6 lanes, '+(hwy.len/1000).toFixed(1)+' km ring'],['Flyovers',bridges.filter(b=>b.kind==='fly').length+' (deck 6.8 m, ~7 % ramps)'],['Overbridges',bridges.filter(b=>b.kind==='over').length+' over the ring highway'],['Footbridges',foot.length+' over avenues']],
+ boxes,trees,posts,props,barriers,islands,buildings,bprops,ponds,init,TY,start,roads,ring,nodes,inter,TY,ringR,zone,rEdge,covers,where,dist,mu,nearest,mini,audit,ready:true,bridges,foot,deckBoxes,hgt,liftAt,deckAt,BR}})();
 Maps.city=City;

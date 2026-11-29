@@ -16,7 +16,7 @@ const knob=el('i','stk');shift.appendChild(knob);
 const ab={};for(const[s,x]of[['P',13],['R',38],['N',62],['D',87]]){const b=el('b','g a',s);b.style.left=x+'%';b.style.top='50%';b.dataset.s=s;shift.appendChild(b);ab[s]=b}   // automatic: P R N D
 const pClu=el('div','tc pedal clu','<b>CLUTCH</b>'),pBrk=el('div','tc pedal brk','<b>BRAKE</b>'),pThr=el('div','tc pedal thr','<b>GAS</b>');
 const top=el('div','tc top'),btn={},engSlot=el('div','engslot');
-[['pause','❚❚','Pause'],['cam','CAM','Camera'],['day','TIME','Day / night'],['dip','HIGH','High beam (hold)'],['track','TRK','Back on track'],['reset','↺','Restart']].forEach(([k,t,ti])=>{const b=el('div','tb',t);b.title=ti;b.dataset.k=k;top.appendChild(b);btn[k]=b});
+[['pause','❚❚','Pause'],['cam','CAM','Camera'],['day','TIME','Day / night'],['dip','HIGH','High beam (hold)'],['track','TRK','Back on track'],['run','RUN','City checkpoint run'],['reset','↺','Restart']].forEach(([k,t,ti])=>{const b=el('div','tb',t);b.title=ti;b.dataset.k=k;top.appendChild(b);btn[k]=b});
 top.appendChild(engSlot);root.append(strip,wheel,shift,pClu,pBrk,pThr,top);doc.body.appendChild(root);
 // the existing engine switch lives in the top row on touch screens
 const eng=doc.getElementById('eng');
@@ -43,7 +43,7 @@ function down(e){const t=e.target.closest('.tc,.tb');if(!t||e.pointerType==='mou
  else if(t===pBrk){k='brk';T.brk=1;t.classList.add('on')}
  else if(t===pThr){k='thr';T.thr=1;t.classList.add('on')}
  else if(t.classList.contains('tb')){k=t.dataset.k;t.classList.add('on');
-  if(k==='pause')S.pauseEdge=1;else if(k==='cam')S.camEdge=1;else if(k==='day')S.dayEdge=1;else if(k==='reset')S.resetEdge=1;else if(k==='track')S.trackEdge=1;else if(k==='dip')T.dip=1}
+  if(k==='pause')S.pauseEdge=1;else if(k==='cam')S.camEdge=1;else if(k==='day')S.dayEdge=1;else if(k==='reset')S.resetEdge=1;else if(k==='track')S.trackEdge=1;else if(k==='run'){if(typeof Trial!=='undefined')Trial.toggle()}else if(k==='dip')T.dip=1}
  held.set(e.pointerId,{k,t})}
 function move(e){const h=held.get(e.pointerId);if(!h)return;if(h.k==='steer'){e.preventDefault();setSteer(e)}else if(h.k==='wheel'){e.preventDefault();wMove(e)}
  else if(h.k==='gear'){const g=doc.elementFromPoint(e.clientX,e.clientY),sb=g&&g.closest&&g.closest('[data-s]'),b=g&&g.closest&&g.closest('[data-g]');if(sb&&shift.contains(sb)&&sb.dataset.s!==h.lasts){h.lasts=sb.dataset.s;Input.selTouch(sb.dataset.s)}if(b&&+b.dataset.g!==h.last&&shift.contains(b)){h.last=+b.dataset.g;Input.setGear(h.last,true)}}}

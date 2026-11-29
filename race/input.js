@@ -1,10 +1,10 @@
 // Input: Gamepad (standard mapping) with keyboard fallback. Exposes Input.S
 const Input=(()=>{
-const K={},P={},S={steer:0,thr:0,brk:0,clu:0,gear:0,stick:[0,0],dipEdge:0,analogClutch:true,clutchEdge:0,cockpit:false,dip:false,day:false,dayEdge:0,startEdge:0,camEdge:0,resetEdge:0,pauseEdge:0,trackEdge:0,autoMode:'',pad:null,nav:[],menu:true,menuCam:'main',selReq:null,auto:false};
+const K={},P={},S={mapEdge:0,steer:0,thr:0,brk:0,clu:0,gear:0,stick:[0,0],dipEdge:0,analogClutch:true,clutchEdge:0,cockpit:false,dip:false,day:false,dayEdge:0,startEdge:0,camEdge:0,resetEdge:0,pauseEdge:0,trackEdge:0,autoMode:'',pad:null,nav:[],menu:true,menuCam:'main',selReq:null,auto:false};
 const T={steer:null,thr:0,brk:0,clu:0,dip:0,active:false}; // touch controls write here (touch.js); active = on-screen controls visible
 let flick=0,zone=false,kbGear=0,latch=0,pend=null,shiftT=0,mode=1,lastQ=0,ag=1,agT=0; // mode/ag/agT: automatic gearbox (D / R / N, gear in use, shift hold-off)
 addEventListener('keydown',e=>{if(!K[e.code]){K[e.code]=1;const c=e.code;
- if(c==='KeyL')S.dipEdge=1;if(c==='KeyT')S.clutchEdge=1;if(c==='KeyV')S.dayEdge=1;if(c==='KeyE')S.startEdge=1;if(c==='KeyC')S.camEdge=1;if(c==='KeyP')S.resetEdge=1;if(c==='KeyB'&&!(e.target&&/TEXTAREA|INPUT/.test(e.target.tagName)))S.trackEdge=1;
+ if(c==='KeyL')S.dipEdge=1;if(c==='KeyM'&&!(e.target&&/TEXTAREA|INPUT/.test(e.target.tagName)))S.mapEdge=1;if(c==='KeyT')S.clutchEdge=1;if(c==='KeyV')S.dayEdge=1;if(c==='KeyU'&&!(e.target&&/TEXTAREA|INPUT/.test(e.target.tagName))&&typeof Game!=='undefined'&&Game.mode==='play'){Cfg.rain=Cfg.rain?0:1;Cfg.save()}if(c==='KeyE')S.startEdge=1;if(c==='KeyC')S.camEdge=1;if(c==='KeyP')S.resetEdge=1;if(c==='KeyB'&&!(e.target&&/TEXTAREA|INPUT/.test(e.target.tagName)))S.trackEdge=1;
  const typing=e.target&&/TEXTAREA|INPUT/.test(e.target.tagName),g=(typing||Cfg.trans)?undefined:{Digit1:1,Digit2:2,Digit3:3,Digit4:4,Digit5:5,KeyR:-1,KeyN:0,Digit0:0}[c];if(g!==undefined){kbGear=g;pend=null}
  if(Cfg.trans&&!typing){const a={KeyR:'R',KeyN:'N',KeyH:'P',Digit0:'N',Digit1:'D',Digit2:'D',Digit3:'D',Digit4:'D',Digit5:'D'}[c];if(a)S.selReq=a}
  if(!typing){if(c==='KeyX'){if(Cfg.trans)stepSel(1);else{kbGear=Math.min(5,kbGear+1);pend=null}}if(c==='KeyZ'){if(Cfg.trans)stepSel(-1);else{kbGear=Math.max(-1,kbGear-1);pend=null}}   // shift up / down one gear (keeps the clutch hand free)
@@ -28,7 +28,7 @@ function poll(dt){
   const sgr=stickGear(S.stick[0],S.stick[1]);if(sgr!==null)latch=sgr;S.gear=latch;
   const rc=tv(6);S.clu=S.analogClutch?rc:ramp(S.clu,rc>.3?1:0,dt*(rc>.3?8:1));S.thr=tv(7);S.brk=tv(5);
   S.dip=b(4)>.5;if(edge('x',b(2)>.5))S.dayEdge=1;if(edge('a',b(0)>.5)){S.startEdge=1;S.nav.push('ok')}if(edge('b',b(1)>.5))S.nav.push('back');
-  [['du',12,'u'],['dd',13,'d'],['dl',14,'l'],['dr',15,'r']].forEach(q=>{if(edge(q[0],b(q[1])>.5))S.nav.push(q[2])});if(edge('y',b(3)>.5))S.camEdge=1;if(edge('bk',b(8)>.5))S.clutchEdge=1;if(edge('st',b(9)>.5))S.resetEdge=1;if(edge('r3',b(11)>.5))S.trackEdge=1;
+  [['du',12,'u'],['dd',13,'d'],['dl',14,'l'],['dr',15,'r']].forEach(q=>{if(edge(q[0],b(q[1])>.5))S.nav.push(q[2])});if(edge('y',b(3)>.5))S.camEdge=1;if(edge('bk',b(8)>.5))S.clutchEdge=1;if(edge('st',b(9)>.5))S.resetEdge=1;if(edge('r3',b(11)>.5))S.trackEdge=1;if(edge('l3',b(10)>.5))S.mapEdge=1;
  }else{const k=c=>K[c]?1:0,tc=T.active&&!k('ShiftLeft')&&!k('ShiftRight');
   S.thr=ramp(S.thr,k('KeyW')|k('ArrowUp')|T.thr,dt*4);S.brk=ramp(S.brk,k('KeyS')|k('ArrowDown')|k('Space')|T.brk,dt*5);
   if(tc&&Cfg.tclutch&&!T.clu)S.clu=ramp(S.clu,autoClutch(),dt*(autoClutch()>S.clu?8:3));   // touch auto-clutch: dips for shifts, slips for launches
