@@ -40,7 +40,10 @@ const sfx={
 let rvT=0;
 function beeper(dt){if(!ac||Game.mode!=='play'||!Car.auto||Car.sel!=='R'||!Car.run){rvT=0;return}rvT-=dt;if(rvT<=0){rvT=.9;if(sfx.beep)sfx.beep()}}
 function events(){const ev=Car.ev.splice(0),g=Car.gear,gr=Car.grind;
- if(Game.mode==='play'&&ev.includes('hit'))for(let i=0;i<Math.min(12,4+Car.hitV*.5|0);i++)Render.smoke(Car.hitX,Car.hitY,(Math.random()-.5)*5,(Math.random()-.5)*5,0xb8a98a,1.3,.55,Car.z); // dust burst at the trunk
+ if(Game.mode==='play'&&ev.includes('hit')){const e=Car.hitE||0,rn=()=>Math.random()-.5;   // s25: effects scale with the EFFECTIVE impact speed (Car.hitE, m/s, see impact.js)
+  for(let i=0;i<Math.min(12,2+e*.8|0);i++)Render.smoke(Car.hitX,Car.hitY,rn()*5,rn()*5,0xb8a98a,1.3,.55,Car.z);   // dust burst at the contact
+  if(e>4)for(let i=0;i<Math.min(10,e|0);i++)Render.smoke(Car.hitX,Car.hitY,rn()*10,rn()*10,0xffb347,.22,.3,Car.z+.3);   // metal sparks
+  if(e>8)for(let i=0;i<Math.min(8,e*.5|0);i++)Render.smoke(Car.hitX,Car.hitY,rn()*8,rn()*8,0xd5e6f2,.16,.7,Car.z+.4)}   // glass / paint chips
  if(Game.mode==='play'&&ev.includes('hit')&&navigator.vibrate)navigator.vibrate(Math.min(90,25+Car.hitV*4)); // phone rumble on impacts
  if(ac&&Game.mode==='play'){ev.forEach(e=>sfx[e]&&sfx[e]());if(gr>0&&lastGr<=0)sfx.grind();else if(g!==lastG&&!Car.auto)sfx.shift(g===0)}
  lastG=g;lastGr=gr}
@@ -69,7 +72,7 @@ const Game={mode:'menu',cd:0,goT:0,fin:0,total:-1,place:1,t0:0,
   if(mp){const s=Track.start,ca=Math.cos(s.th),sa=Math.sin(s.th),lat=Net.slot?2.6:-2.6;Car.x=s.x-ca*5-sa*lat;Car.y=s.y-sa*5+ca*lat;this.cd=3}   // two grid slots 5 m behind the line, 3 s countdown
   this.mode='play';Menu.hide()},
  startRace(slot){Net.racing=true;Net.slot=slot;Net.peer=null;Net.peerFin=0;this.start(true)},
- toTrack(){if(Net.racing)return;const n=Track.nearest(Car.x,Car.y,Car.th);Object.assign(Car,{x:n.x,y:n.y,th:n.th,vx:0,vy:0,r:0,wr:0,gear:0,del:0,auto:false,shT:0,lk:false});if(Track.hgt)Car.z=Track.hgt(n.x,n.y,99);Input.reset();Render.clear();Object.assign(Lap,{on:false,half:false,cur:0})}, // lifted back onto the centre line, lap is voided
+ toTrack(){if(Net.racing)return;const n=Track.nearest(Car.x,Car.y,Car.th);Object.assign(Car,{x:n.x,y:n.y,th:n.th,vx:0,vy:0,r:0,wr:0,gear:0,del:0,auto:false,shT:0,lk:false,roll:0,rv:0,flip:false,rq:0,rs:false,dead:false});if(Track.hgt)Car.z=Track.hgt(n.x,n.y,99);Input.reset();Render.clear();Object.assign(Lap,{on:false,half:false,cur:0})}, // lifted back onto the centre line, lap is voided
  pause(){this.mode='pause';Menu.show('pause')},
  resume(){this.mode='play';Menu.hide()},
  toMenu(){this.mode='menu';Net.racing=false;Car.startRun=!!Cfg.engStart;this.restart();Menu.show('main')}};
@@ -93,9 +96,16 @@ function dynRes(ms){if(!Cfg.dyn||ms>250)return;const tgt=Cfg.cap===30?33.3:16.7;
  if(a>tgt*1.14){dynGood=0;if(dynRaised>0)dynNeed=Math.min(60,dynNeed*2);dynRaised=0;const nk=Math.max(.5,+(cur*(a>tgt*1.5?.82:.93)).toFixed(3));if(nk<cur)Render.setDyn(nk)}
  else if(a<=tgt*1.07){if(dynRaised>0)dynRaised--;if(++dynGood>=dynNeed&&cur<1){Render.setDyn(Math.min(1,+(cur+.05).toFixed(3)));dynGood=0;dynRaised=4}}
  else dynGood=0}
+// mouse cursor: hidden while driving (anything but the menus) and in fullscreen (menus too, after 2 s without mouse movement; moving the mouse brings it back).
+// The big map keeps its cursor because you drag / zoom it with the mouse.
+let curT=performance.now(),curHid=false;
+['mousemove','mousedown','wheel'].forEach(e=>addEventListener(e,()=>{curT=performance.now()},true));
+const isFs=()=>!!(document.fullscreenElement||document.webkitFullscreenElement)||(screen.width>0&&innerWidth>=screen.width-1&&innerHeight>=screen.height-1);   // 2nd test: F11 browser fullscreen (no fullscreenchange event)
+function cursorTick(t){const hide=!BigMap.open&&(Game.mode==='play'||(isFs()&&t-curT>2000));if(hide!==curHid){curHid=hide;document.body.classList.toggle('nocur',hide)}}
 function frame(t){
  if(!pace(t)){requestAnimationFrame(frame);return}
  const ms=t-last,dt=Math.min(.05,ms/1e3||.016);last=t;dynRes(ms);fpsTick(t);
+ cursorTick(t);
  Input.poll(dt);const nv=S.nav.splice(0);S.menu=Game.mode==='menu';S.menuCam=Menu.cam;if(nv.length)begin();
  if(S.mapEdge){S.mapEdge=0;if(Game.mode==='play')BigMap.toggle()}
  if(BigMap.open&&Game.mode!=='play')BigMap.close();
@@ -107,7 +117,7 @@ function frame(t){
    if(S.trackEdge){S.trackEdge=0;Game.toTrack()}
    if(S.pauseEdge){S.pauseEdge=0;Game.pause()}                  // touch pause button
    if(S.dayEdge){S.dayEdge=0;S.day=S.day<.25?.5:S.day<.75?1:0}   // night -> dusk -> day -> night
-   if(S.camEdge){S.camEdge=0;S.cockpit=!S.cockpit}
+   if(S.camEdge){S.camEdge=0;S.cockpit=!S.cockpit;S.lookYaw=S.lookPitch=0}
    if(S.clutchEdge){S.clutchEdge=0;S.analogClutch=!S.analogClutch;Cfg.clutch=S.analogClutch?1:0;Cfg.save()}
    if(S.resetEdge){S.resetEdge=0;Game.restart()}
    if(Game.cd>0){Game.cd-=dt;if(Game.cd<=0){Game.cd=0;Game.goT=.9;Game.t0=t}  // countdown: gears, clutch and revs work, the car is held on the grid

@@ -457,30 +457,54 @@ function build(api,map){
   const TH=new Map();for(const L of tlList){const k=(Math.floor(L.x/40)+4096)*8192+Math.floor(L.y/40)+4096;if(!TH.has(k))TH.set(k,[]);TH.get(k).push(L)}
   const lightAhead=(x,y,fx,fy,rx,ry)=>{let best=1e9;const cx=Math.floor(x/40),cy=Math.floor(y/40);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=TH.get((cx+i+4096)*8192+cy+j+4096);if(!l)continue;for(const L of l){if(L.ux*fx+L.uy*fy>-.85)continue;const dx=L.x-x,dy=L.y-y,ah=dx*fx+dy*fy,lat=dx*rx+dy*ry;if(ah<2||ah>26||Math.abs(lat)>9)continue;
     const t=(tlClock+L.off)%30,red=t>=15||(t>=12&&ah>13);if(red&&ah<best)best=ah}}return best};   // distance to the nearest RED (or amber, if far) light facing this car, 1e9 = none
-  const cars=[];for(let i=0;i<N;i++)cars.push({r:null,d:0,dir:1,v:0,vt:10,x:0,y:0,th:0,z:0,col:COL[i%COL.length],on:false});
+  const cars=[];for(let i=0;i<N;i++)cars.push({r:null,d:0,dir:1,v:0,vt:10,x:0,y:0,th:0,z:0,col:COL[i%COL.length],on:false,tn:null,nx:null,wt:0});
+  // ---- M5 (session 22) junction turning. Roads end at every junction node, so when a car gets within 30 m of its road end it picks one of the roads that START/END at that node (nextAt, cached: straight 6, right 2.5, left 2 weights,
+  // no turn sharper than ~120 deg). Within 11 m of the node it follows a quadratic Bezier (`tn`) from its lane pose to the lane pose 12 m inside the new road (control point = intersection of the two lane lines), at 5 (right) / 6.5 (left) m/s.
+  // It waits (max 8 s) if a car is within the entry zone of the new road, and never starts a turn while a red / amber light is ahead. No candidate road (dead end, roundabout) = old U-turn.
+  const NB=new Map(),nextAt=(r,dir)=>{const k=r.id+':'+dir;if(NB.has(k))return NB.get(k);const T=tot(r),e=at(r,dir>0?T-.01:.01),fx=e.tx*dir,fy=e.ty*dir,L=[];
+   for(const r2 of RDS){if(r2===r||r2.closed)continue;const T2=tot(r2);for(const[d2,sg]of[[.01,1],[T2-.01,-1]]){const q=at(r2,d2);if(Math.hypot(q.x-e.x,q.y-e.y)>14)continue;const gx=q.tx*sg,gy=q.ty*sg,dot=fx*gx+fy*gy;if(dot<-.5)continue;const cr=fx*gy-fy*gx;L.push({r:r2,d:d2,sg,cr,dot,w:dot>.8?6:cr>0?2.5:2})}}
+   NB.set(k,L);return L};
+  const bz=t=>{const u=Math.min(1,t.t),a=(1-u)*(1-u),b=2*(1-u)*u,d=u*u;t.x=a*t.x0+b*t.cx+d*t.x2;t.y=a*t.y0+b*t.cy+d*t.y2;let tx=2*(1-u)*(t.cx-t.x0)+2*u*(t.x2-t.cx),ty=2*(1-u)*(t.cy-t.y0)+2*u*(t.y2-t.cy);const l=Math.hypot(tx,ty);if(l<1e-4){tx=t.fx;ty=t.fy}else{tx/=l;ty/=l}t.gx=tx;t.gy=ty;return t};
+  const startTurn=(c,nx)=>{const r=c.r,q=at(r,c.d),fx=q.tx*c.dir,fy=q.ty*c.dir,L1=LANE(r),x0=q.x-fy*L1,y0=q.y+fx*L1,r2=nx.r,T2=tot(r2),d2e=Math.max(1,Math.min(T2-1,nx.d+nx.sg*12)),e=at(r2,d2e),gx=e.tx*nx.sg,gy=e.ty*nx.sg,L2=LANE(r2),x2=e.x-gy*L2,y2=e.y+gx*L2,dx=x2-x0,dy=y2-y0,det=fx*gy-gx*fy;let cx=(x0+x2)/2,cy=(y0+y2)/2;
+   if(Math.abs(det)>.15){const s=(dx*gy-gx*dy)/det,u=(fx*dy-fy*dx)/det;if(s>.5&&u>.5&&s<40&&u<40){cx=x0+fx*s;cy=y0+fy*s}}
+   const ch=Math.hypot(dx,dy),pl=Math.hypot(cx-x0,cy-y0)+Math.hypot(x2-cx,y2-cy),zA=(map.liftAt&&r.lf)?map.liftAt(r,c.d):0,zB=(map.liftAt&&r2.lf)?map.liftAt(r2,d2e):0;
+   return{x0,y0,cx,cy,x2,y2,t:0,len:Math.max(4,(2*ch+pl)/3),nx,d2e,fx,fy,z0:zA,z1:zB,vt:nx.dot>.8?99:(nx.cr>0?5:6.5),x:x0,y:y0,gx:fx,gy:fy}};
+  const ST={turn:0,right:0,left:0,straight:0,uturn:0,wait:0};
   const D=new THREE.Object3D(),CC=new THREE.Color();
   const spawn=(c,cp,first)=>{const cx=Math.floor(cp.x/100),cy=Math.floor(cp.z/100);let best=null;for(let t=0;t<14&&!best;t++){const ix=cx+Math.floor(Math.random()*7)-3,iy=cy+Math.floor(Math.random()*7)-3,L=H.get(ix+','+iy);if(!L)continue;const e=L[Math.floor(Math.random()*L.length)],q=at(e[0],e[1]),dd=Math.hypot(q.x-cp.x,q.y-cp.z);if(dd<(first?60:110)||dd>270)continue;
     const dir=Math.random()<.5?1:-1;if(cars.some(o=>o!==c&&o.on&&o.r===e[0]&&o.dir===dir&&Math.abs(o.d-e[1])<18))continue;best={r:e[0],d:e[1],dir}}
-   if(!best){c.on=false;return}c.r=best.r;c.d=best.d;c.dir=best.dir;const sp=SPD[c.r.type];c.vt=sp[0]+Math.random()*(sp[1]-sp[0]);c.v=c.vt*.8;c.stun=0;c.sh=0;c.on=true;c.col=COL[Math.floor(Math.random()*COL.length)]};
+   if(!best){c.on=false;return}c.r=best.r;c.d=best.d;c.dir=best.dir;const sp=SPD[c.r.type];c.vt=sp[0]+Math.random()*(sp[1]-sp[0]);c.v=c.vt*.8;c.stun=0;c.sh=0;c.tn=null;c.nx=null;c.wt=0;c.on=true;c.col=COL[Math.floor(Math.random()*COL.length)]};
   const frame=(dt,cp)=>{dt=Math.min(dt,.05);const P=typeof Car!=='undefined'?Car:null,dyn=[],W=api.wx?api.wx():0;let n=0;
    if(P&&P.dynHits&&P.dynHits.length){for(const h of P.dynHits){const c=cars[h[0]];if(!c||!c.on)continue;const gx=Math.cos(c.th),gy=Math.sin(c.th),df=h[1]*gx+h[2]*gy,dl=h[1]*-gy+h[2]*gx;c.v=Math.max(0,Math.min(18,c.v+df));c.sh=Math.max(-2,Math.min(2,(c.sh||0)+dl*.35));c.stun=Math.min(6,Math.max(c.stun||0,2.2)+Math.hypot(h[1],h[2])*.05)}P.dynHits.length=0}   // s19b: cars you hit get shoved (forward / sideways), stop and wait ~2-6 s
    lm.opacity=Math.max(.3+.7*nightU.value,.3+.6*W);   // headlights on in rain
 
    for(let i=0;i<N;i++){const c=cars[i];if(!c.on){spawn(c,cp,!c.seen);c.seen=1;if(!c.on)continue}
-    const r=c.r,T=tot(r),q=at(r,c.d),fx=q.tx*c.dir,fy=q.ty*c.dir,rx=-fy,ry=fx;
+    const r=c.r,T=tot(r),tn=c.tn;let q=at(r,c.d),fx=q.tx*c.dir,fy=q.ty*c.dir;if(tn){bz(tn);fx=tn.gx;fy=tn.gy;q=tn}const rx=-fy,ry=fx,LO=tn?0:LANE(r);
     let lim=c.vt*(1-.2*W);if(c.stun>0){c.stun-=dt;lim=0}if(c.sh){c.sh*=Math.max(0,1-.9*dt);if(Math.abs(c.sh)<.02)c.sh=0}   // slower in rain; stunned after a hit; lateral shove eases back to the lane
-    for(const o of cars){if(o===c||!o.on||o.r!==r||o.dir!==c.dir)continue;const gap=(o.d-c.d)*c.dir-4.8;if(gap>-1&&gap<32)lim=Math.min(lim,Math.max(0,gap*.75))}
-    {const la=lightAhead(q.x,q.y,fx,fy,rx,ry);if(la<1e8)lim=Math.min(lim,Math.max(0,(la-6.5)*.7))}
-    if(P){const px=P.x-q.x-rx*LANE(r),py=P.y-q.y-ry*LANE(r),ah=px*fx+py*fy,lat=px*rx+py*ry;if(ah>0&&ah<28&&Math.abs(lat)<2.5)lim=Math.min(lim,Math.max(0,(ah-6)*.8))}
-    c.v+=Math.max(-9*dt,Math.min(2.6*dt,lim-c.v));if(c.v<0)c.v=0;c.d+=c.dir*c.v*dt;
-    if(!r.closed&&(c.d<5||c.d>T-5)){const dd=Math.hypot(q.x-cp.x,q.y-cp.z);if(dd>140){c.on=false;continue}c.dir=-c.dir;c.d=Math.max(6,Math.min(T-6,c.d));c.v=Math.min(c.v,3)}
-    const q2=at(r,c.d),gx=q2.tx*c.dir,gy=q2.ty*c.dir,sh=c.sh||0,x=q2.x+(-gy)*(LANE(r)+sh),y=q2.y+gx*(LANE(r)+sh),th=Math.atan2(gy,gx)+sh*.1,z=(map.liftAt&&r.lf)?map.liftAt(r,c.d):0;
+    if(tn)lim=Math.min(lim,tn.vt);
+    else{
+     for(const o of cars){if(o===c||!o.on||o.r!==r||o.dir!==c.dir)continue;const gap=(o.d-c.d)*c.dir-4.8;if(gap>-1&&gap<32)lim=Math.min(lim,Math.max(0,gap*.75))}
+     const la=lightAhead(q.x,q.y,fx,fy,rx,ry);if(la<1e8)lim=Math.min(lim,Math.max(0,(la-6.5)*.7));
+     if(!r.closed){const rem=c.dir>0?T-c.d:c.d;   // M5: plan a turn 30 m before the road end, start it at 11 m
+      if(rem<30&&!c.nx){const Ls=nextAt(r,c.dir);if(!Ls.length)c.nx=-1;else{let s=0;for(const o of Ls)s+=o.w;let u=Math.random()*s,pk=Ls[0];for(const o of Ls){u-=o.w;if(u<=0){pk=o;break}}c.nx=pk}}
+      const nx=c.nx;if(nx&&nx!==-1){lim=Math.min(lim,(nx.dot>.8?c.vt:nx.cr>0?5:6.5)+Math.max(0,rem-11)*.7);
+       if(rem<=11&&la>1e8){let bl=false;for(const o of cars){if(o===c||!o.on)continue;if(o.r===nx.r&&o.dir===nx.sg){const g=(o.d-nx.d)*nx.sg;if(g>-8&&g<22){bl=true;break}}if(o.tn&&o.tn.nx.r===nx.r&&o.tn.nx.sg===nx.sg){bl=true;break}}
+        if(bl&&c.wt<8){c.wt+=dt;lim=0;ST.wait++}else{c.tn=startTurn(c,nx);c.wt=0;ST.turn++;if(nx.dot>.8)ST.straight++;else if(nx.cr>0)ST.right++;else ST.left++}}}}
+    }
+    if(P&&!(tn||c.tn)){const px=P.x-q.x-rx*LO,py=P.y-q.y-ry*LO,ah=px*fx+py*fy,lat=px*rx+py*ry;if(ah>0&&ah<28&&Math.abs(lat)<2.5)lim=Math.min(lim,Math.max(0,(ah-6)*.8))}
+    c.v+=Math.max(-9*dt,Math.min(2.6*dt,lim-c.v));if(c.v<0)c.v=0;
+    if(c.tn){const t=c.tn;t.t+=c.v*dt/t.len;if(t.t>=1){const nx=t.nx,sp=SPD[nx.r.type];c.r=nx.r;c.dir=nx.sg;c.d=t.d2e;c.tn=null;c.nx=null;c.vt=sp[0]+Math.random()*(sp[1]-sp[0])}}
+    else c.d+=c.dir*c.v*dt;
+    if(!c.tn&&c.nx===-1&&!c.r.closed){const T1=tot(c.r);if(c.d<5||c.d>T1-5){const dd=Math.hypot(q.x-cp.x,q.y-cp.z);if(dd>140){c.on=false;continue}c.dir=-c.dir;c.d=Math.max(6,Math.min(T1-6,c.d));c.v=Math.min(c.v,3);c.nx=null;ST.uturn++}}
+    let x,y,th,gx,gy,z;const sh=c.sh||0;
+    if(c.tn){const t=bz(c.tn);gx=t.gx;gy=t.gy;x=t.x+(-gy)*sh;y=t.y+gx*sh;th=Math.atan2(gy,gx)+sh*.1;z=t.z0+(t.z1-t.z0)*Math.min(1,t.t)}
+    else{const rr=c.r,q2=at(rr,c.d);gx=q2.tx*c.dir;gy=q2.ty*c.dir;x=q2.x+(-gy)*(LANE(rr)+sh);y=q2.y+gx*(LANE(rr)+sh);th=Math.atan2(gy,gx)+sh*.1;z=(map.liftAt&&rr.lf)?map.liftAt(rr,c.d):0}
     c.x=x;c.y=y;c.th=th;c.z=z;const dd=Math.hypot(x-cp.x,y-cp.z);if(dd>300){c.on=false;continue}
     D.position.set(x,z,y);D.rotation.set(0,-th,0);D.updateMatrix();body.setMatrixAt(n,D.matrix);cab.setMatrixAt(n,D.matrix);CC.setRGB(c.col[0],c.col[1],c.col[2]);body.setColorAt(n,CC);
     const ct=Math.cos(th),st=Math.sin(th);for(let j=0;j<4;j++){const f=j<2?2.12:-2.12,s=(j&1?.68:-.68),px=x+ct*f-st*s,py=y+st*f+ct*s;lp[(n*4+j)*3]=px;lp[(n*4+j)*3+1]=z+.7;lp[(n*4+j)*3+2]=py}
     if(dd<60)dyn.push([x,y,2.15,.95,th,z,gx*c.v,gy*c.v,i]);n++}
    body.count=cab.count=n;body.instanceMatrix.needsUpdate=cab.instanceMatrix.needsUpdate=true;if(body.instanceColor)body.instanceColor.needsUpdate=true;lg.setDrawRange(0,n*4);pa.needsUpdate=true;if(P)P.dyn=dyn};
-  return{frame,bodyM,cabM,lm,cars,lightAhead,tl:tlList,clk:()=>tlClock,setClk:v=>{tlClock=v}}})();
+  return{frame,bodyM,cabM,lm,cars,ST,nextAt,lightAhead,tl:tlList,clk:()=>tlClock,setClk:v=>{tlClock=v}}})();
  // ---- C9.3 pedestrians v1 (session 18): a pool of low-poly people (3 InstancedMeshes: shirt / trousers / head = 3 draw calls) that walk along the sidewalks of avenues / boulevards / streets ONLY near the player (respawned 60-170 m
  // from the camera when > 190 m away). They turn round at road ends, at junctions (where the sidewalk is cut, `map.covers`) and on bridge lifts, pause now and then, step away from an approaching car and vanish (dodge) if it still reaches them.
  // No collision with the player (they never get hit), static scenery needs no cost, nothing is simulated when the game is paused / big map is open.

@@ -6,6 +6,7 @@
 html,body{margin:0;height:100%;background:#05070d;overflow:hidden;font-family:system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
 input,textarea{-webkit-user-select:text;user-select:text}
 canvas{display:block;width:100vw;height:100vh}#h{position:fixed;inset:0;pointer-events:none}
+body.nocur,body.nocur *{cursor:none!important}
 code,kbd{background:#1a2232;padding:1px 6px;border-radius:4px;font-family:inherit;font-size:.92em}
 small{color:#8a97ab}
 /* engine on/off switch (in-game) */
@@ -169,6 +170,7 @@ body.tw .shifter{bottom:calc(var(--u)*37 + env(safe-area-inset-bottom));height:c
  <div class="sec">DRIVING</div>
  <label class="row">Steering sensitivity<output></output><input class="mi" type="range" data-k="steerSens" data-f="x" min=".5" max="1.5" step=".05"></label>
  <label class="row">Stick deadzone<output></output><input class="mi" type="range" data-k="dead" data-f="p" min="0" max=".3" step=".02"></label>
+ <button class="mi" data-opt="dmgfx">Crash damage effects <b></b></button>
  <button class="mi" data-opt="assist">Driving assist <b></b></button>
  <button class="mi" data-opt="trans">Gearbox <b></b></button>
  <button class="mi" data-opt="smap">Automatic shift style <b></b></button>
@@ -198,6 +200,7 @@ body.tw .shifter{bottom:calc(var(--u)*37 + env(safe-area-inset-bottom));height:c
  <div class="ctl"><b>Keyboard (PC)</b><br>W / ↑ throttle · S / ↓ / Space brake · A D / ← → steer · Shift clutch<br><kbd>1</kbd>-<kbd>5</kbd> gears · <kbd>R</kbd> reverse · <kbd>N</kbd> neutral · <kbd>Z</kbd> / <kbd>X</kbd> shift down / up one gear<br>E engine on/off · B back on track · L high beam (hold) · V time of day (night · dusk · day) · C camera · T clutch mode · P restart · F fullscreen · Esc pause<br><kbd>G</kbd> city checkpoint run: 5 beacons, arrow + timer, best time saved</div>
  <div class="ctl"><b>Automatic gearbox (Settings → Gearbox)</b><br>Selector <b>P R N D</b>. Keyboard: Z / X step through P-R-N-D · R reverse · N neutral · H park · 1-5 drive. Pad: flick the left stick down / up. Touch: tap P R N D.<br>Hold the <b>brake</b> to leave P. R / P only when (almost) stopped. Start the engine in P or N. No clutch needed: the box creeps, launches, shifts and kicks down by itself.</div>
 <div class="ctl"><b>Touch (phone / tablet)</b><br>Left thumb: turn the steering wheel (drag round it; it springs back to centre; Settings → Touch steering switches to a slide strip), tap a gear on the H-shifter (tap N for neutral).<br>Right thumb: GAS, BRAKE and CLUTCH pedals (multi-touch works).<br>Top row: pause · camera · time of day · high beam (hold) · restart · engine switch.<br>Settings → <i>Gearbox: Automatic</i> drives for you (tap any gear = D, R, N). Settings → <i>Touch clutch</i>: Auto dips the clutch when you pick a gear and slips it for launches; Manual = you hold CLUTCH yourself.</div>
+ <div class="ctl"><b>Look around (camera only)</b><br>Drag on the game view with the mouse (left or right button) or one finger on an empty part of the screen: the camera orbits the car (chase view) or your head turns (cockpit view). Steering, pedals and gears are not affected. The view eases back to the default position about a second after you let go; changing camera (C) resets it at once.</div>
  <div class="ctl"><b>Engine &amp; gears</b><br>Press the clutch fully before selecting a gear, or the box grinds. If you stall, the engine just cuts out and the gear stays where it is: clutch in, press E / A (or click the ENGINE switch) to restart in any gear.</div>
  <div class="ctl"><b>Menus</b><br>Mouse, or ↑ ↓ ← → Enter Esc, or D-pad + A / B.</div>
  <div class="gap"></div>
@@ -224,5 +227,5 @@ body.tw .shifter{bottom:calc(var(--u)*37 + env(safe-area-inset-bottom));height:c
 </section>
 </div>
 
-<script src="three.min.js"></script><script src="track.js"></script><script src="city.js"></script><script src="cfg.js"></script><script src="input.js"></script><script src="physics.js"></script><script src="damage.js"></script><script src="render.js"></script><script src="citygfx.js"></script><script src="hud.js"></script><script src="bigmap.js"></script><script src="trial.js"></script><script src="touch.js"></script><script src="menu.js"></script><script src="net.js"></script><script src="main.js"></script>
+<script src="three.min.js"></script><script src="track.js"></script><script src="city.js"></script><script src="cfg.js"></script><script src="input.js"></script><script src="impact.js"></script><script src="physics.js"></script><script src="damage.js"></script><script src="render.js"></script><script src="citygfx.js"></script><script src="hud.js"></script><script src="bigmap.js"></script><script src="trial.js"></script><script src="touch.js"></script><script src="menu.js"></script><script src="net.js"></script><script src="main.js"></script>
 </body></html>

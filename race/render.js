@@ -108,19 +108,33 @@ const WG=(()=>{const I=new THREE.Matrix4(),Rx=new THREE.Matrix4().makeRotationX(
 // car
 const mk=()=>{
 const carG=new THREE.Group(),body=new THREE.Group(),bodyM=M(0xc0392b,{roughness:.3,metalness:.6}),tailM=M(0x330000,{emissive:0x2a0404}),headM=M(0xfff6d8,{emissive:0xfff0c0});
-const box=(w,hh,d,m,x,y,z,par)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,hh,d),m);o.position.set(x,y,z);(par||body).add(o);return o};
+const box=(w,hh,d,m,x,y,z,par,sg)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,hh,d,...(sg||[1,1,1])),m);o.position.set(x,y,z);(par||body).add(o);return o};
 const glassM=M(0x10151c,{roughness:.1,metalness:.9,transparent:true,opacity:.62,depthWrite:false}),bodyD=M(0xc0392b,{roughness:.3,metalness:.6}),brokenM=M(0x2a2d33,{roughness:.5,metalness:.4}),bd=CarBody.make(THREE,{A,B,mat:bodyD,glass:glassM,body,scene});   // s20: lofted, dentable body (damage.js) replaces the old box; bodyD = its paint material
 // greenhouse: a box whose top face is pulled in (raked windscreen / rear window / sloped sides), body-coloured pillars + roof slab, trim details
-const trimM=M(0x15171b,{roughness:.6,metalness:.3}),cabG=new THREE.BoxGeometry(1,1,1);
-{const p=cabG.attributes.position;for(let i=0;i<p.count;i++)if(p.getY(i)>0){p.setX(i,p.getX(i)*.62-.1);p.setZ(i,p.getZ(i)*.88)}cabG.computeVertexNormals()}
-const cab=new THREE.Mesh(cabG,glassM);cab.scale.set(2.1,.6,1.6);cab.position.set(-.25,1.2,0);body.add(cab);
-const roof=box(1.32,.07,1.42,bodyM,-.46,1.515,0),pillars=[];
-for(const sz of[-1,1])for(const f of[[.8,.191],[-1.3,-1.111]]){const a=new V(f[0],.9,.8*sz),b=new V(f[1],1.5,.704*sz),d=new THREE.Vector3().subVectors(b,a),o=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,d.length(),6),bodyM);
+const trimM=M(0x15171b,{roughness:.6,metalness:.3}),cabG=new THREE.BoxGeometry(1,1,1,6,3,6);
+{const p=cabG.attributes.position;for(let i=0;i<p.count;i++){const f=p.getY(i)+.5;p.setX(i,p.getX(i)*(1-.38*f)-.1*f);p.setZ(i,p.getZ(i)*(1-.12*f))}cabG.computeVertexNormals()}   // s24: segmented so the glass can crumple (same shape as before: linear taper)
+const cab=new THREE.Mesh(cabG,glassM);cab.scale.set(2.1,.68,1.6);cab.position.set(-.25,1.19,0);body.add(cab);
+const roof=box(1.32,.07,1.42,bodyM,-.46,1.515,0,null,[6,1,6]),pillars=[];
+for(const sz of[-1,1])for(const f of[[.8,.191],[-.145,-.395],[-1.3,-1.111]]){const a=new V(f[0],.85,.8*sz),b=new V(f[1],1.52,.704*sz),d=new THREE.Vector3().subVectors(b,a),o=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,d.length(),8,6),bodyM);
  o.position.copy(a).addScaledVector(d,.5);o.quaternion.setFromUnitVectors(new V(0,1,0),d.normalize());body.add(o);pillars.push(o)}
-const lipF=box(.14,.2,1.8,trimM,2.28,.42,0),lipR=box(.14,.2,1.8,trimM,-2.12,.42,0);box(.06,.14,.7,trimM,2.31,.64,0);const mirR=box(.14,.1,.22,bodyM,.45,1.02,.98),mirL=box(.14,.1,.22,bodyM,.45,1.02,-.98);
-for(const z of[-.55,.55]){const e=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.16,10).rotateZ(Math.PI/2),M(0x8a8f99,{roughness:.3,metalness:.9}));e.position.set(-2.2,.36,z);body.add(e)}
-const tlR=box(.08,.18,.5,tailM,-2.1,.8,.6),tlL=box(.08,.18,.5,tailM,-2.1,.8,-.6),hlR=box(.08,.2,.4,headM,2.3,.75,.62),hlL=box(.08,.2,.4,headM,2.3,.75,-.62);
+const lipF=box(.24,.2,1.6,trimM,2.27,.42,0,null,[1,2,16]),lipR=box(.22,.2,1.6,trimM,-2.09,.42,0,null,[1,2,16]),grT=box(.06,.14,.7,trimM,2.285,.64,0,null,[1,2,8]),exh=[];const mirR=box(.14,.1,.22,bodyM,.45,1.02,.87),mirL=box(.14,.1,.22,bodyM,.45,1.02,-.87);
+for(const z of[-.55,.55]){const e=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.16,10).rotateZ(Math.PI/2),M(0x8a8f99,{roughness:.3,metalness:.9}));e.position.set(-2.2,.36,z);body.add(e);exh.push(e)}
+const tlR=box(.08,.18,.5,tailM,-2.06,.74,.45),tlL=box(.08,.18,.5,tailM,-2.06,.74,-.45),hlR=box(.08,.2,.4,headM,2.27,.68,.5),hlL=box(.08,.2,.4,headM,2.27,.68,-.5);
+// s22 P6: shaped lamps (same 4 meshes, so no extra draw calls): swept, bevelled headlight lenses + wrap-around tail-light strips (shared geometry, built once)
+{const LG=mk.lg||(mk.lg=(()=>{const mkL=(pts,dep,bev,sg)=>{const sh=new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0]*sg,p[1])));const g=new THREE.ExtrudeGeometry(sh,{depth:dep,bevelEnabled:true,bevelSize:bev,bevelThickness:bev,bevelSegments:2,curveSegments:1});g.translate(0,0,-dep/2);
+  g.applyMatrix4(new THREE.Matrix4().set(0,1,0,0, 0,0,1,0, 1,0,0,0, 0,0,0,1));g.computeVertexNormals();return g},   // shape x,y -> car z,x ; extrusion -> car y
+ H=[[-.2,.04],[.1,.065],[.24,.0],[.25,-.07],[-.2,-.08]],Tl=[[-.27,-.06],[.18,-.07],[.28,.0],[.29,.09],[-.27,.09]];   // plan outlines (z offset, x offset): outer corner swept back (head) / wrapped round (tail)
+ return{hR:mkL(H,.1,.025,1),hL:mkL(H,.1,.025,-1),tR:mkL(Tl,.1,.02,1),tL:mkL(Tl,.1,.02,-1)}})());
+ for(const[m,g]of[[hlR,LG.hR],[hlL,LG.hL],[tlR,LG.tR],[tlL,LG.tL]]){m.geometry.dispose();m.geometry=g}}
+// s22 P6/P7: side skirts (body colour) + chrome trim (grille bars, boot bar, door handles), each ONE merged mesh (+2 draw calls per car)
+{const T=(x,y,z)=>new THREE.Matrix4().makeTranslation(x,y,z),sx=(A-B)/2,sl=A+B-1.0,chromeM=M(0xd7dbe2,{roughness:.15,metalness:.95});
+ const sk=new THREE.Mesh(mergeG([[new THREE.BoxGeometry(sl,.17,.33,24,2,1),T(sx,.415,.765)],[new THREE.BoxGeometry(sl,.17,.33,24,2,1),T(sx,.415,-.765)]]),bodyM);sk.userData.ns=1;body.add(sk);bd.def(sk);   // ns = no shadow (saves a call in the shadow pass)
+ const ch=new THREE.Mesh(mergeG([[new THREE.BoxGeometry(.05,.03,.8,1,1,8),T(2.30,.585,0)],[new THREE.BoxGeometry(.05,.03,.8,1,1,8),T(2.30,.69,0)],[new THREE.BoxGeometry(.05,.03,.5,1,1,6),T(-2.11,.7,0)],  [new THREE.BoxGeometry(.24,.035,.05,4,1,1),T(-.3,.8,.915)],[new THREE.BoxGeometry(.24,.035,.05,4,1,1),T(-.3,.8,-.915)]]),chromeM);ch.userData.ns=1;body.add(ch);bd.def(ch);envMats.push([chromeM,.9]);
+ {const lc=new THREE.Mesh(new THREE.BoxGeometry(.05,.03,1.5,1,1,12),chromeM);lc.position.set(.115,.01,0);lc.userData.ns=1;lipF.add(lc);bd.def(lc)}}   // s25: the chrome strip on the front lip is a CHILD of the lip, so it tilts / breaks off / flies with it
 bd.part(lipF,'lip');bd.part(lipR,'lip');bd.part(mirR,'mirror');bd.part(mirL,'mirror');
+// s24: every part follows the crush field (body.js CarBody.def) so nothing stays floating when the body crumples
+for(const m of[lipF,lipR,grT,mirR,mirL,...exh])bd.def(m);for(const m of[cab,roof,...pillars])bd.def(m,false,.35);   // safety cell: the cabin only gives a little unless the roof itself is hit
+for(const m of[hlR,hlL,tlR,tlL])bd.def(m,true);   // s25: this line used to sit inside the comment above, so the lamps never followed the crush
 for(const[m,mt,i]of[[hlR,headM,1],[hlL,headM,0],[tlR,tailM,1],[tlL,tailM,0]])bd.part(m,'light',p=>{p.m.material=brokenM;if(mt===headM)bd.hl[i]=0},p=>{p.m.material=mt});   // broken light: dark shards + that headlight's spot goes out
 // s20 P7/P6: interior (dash, two seats + rear bench, merged into ONE mesh) seen through tinted, slightly see-through glass; hidden in cockpit view
 const inM=M(0x23252b,{roughness:.9,metalness:0}),inter=(()=>{const T=(x,y,z)=>new THREE.Matrix4().makeTranslation(x,y,z),Rz=a=>new THREE.Matrix4().makeRotationZ(a),L=[];
@@ -128,14 +142,15 @@ const inM=M(0x23252b,{roughness:.9,metalness:0}),inter=(()=>{const T=(x,y,z)=>ne
  for(const z of[-.42,.42]){L.push([new THREE.BoxGeometry(.5,.12,.46),T(-.05,.74,z)]);L.push([new THREE.BoxGeometry(.1,.5,.44),Rz(.12).setPosition(-.33,1.02,z)]);L.push([new THREE.BoxGeometry(.1,.14,.3),T(-.36,1.34,z)])}   // seats: base, back, headrest
  L.push([new THREE.BoxGeometry(.5,.12,1.4),T(-.85,.74,0)]);L.push([new THREE.BoxGeometry(.1,.46,1.4),Rz(.1).setPosition(-1.1,1.0,0)]);   // rear bench
  const m=new THREE.Mesh(mergeG(L),inM);body.add(m);return m})();
-const spoil=new THREE.Group();{const pl=new THREE.Mesh(new THREE.BoxGeometry(.42,.035,1.5),bodyM),ep=[-.75,.75].map(z=>{const e=new THREE.Mesh(new THREE.BoxGeometry(.46,.12,.025),trimM);e.position.set(0,.03,z);return e}),po=[-.5,.5].map(z=>{const e=new THREE.Mesh(new THREE.BoxGeometry(.06,.24,.06),trimM);e.position.set(.05,-.12,z);return e});pl.rotation.z=.12;spoil.add(pl,...ep,...po);spoil.position.set(-1.9,1.0,0);spoil.visible=false;body.add(spoil)}
+const spoil=new THREE.Group();{const pl=new THREE.Mesh(new THREE.BoxGeometry(.42,.035,1.5),bodyM),ep=[-.75,.75].map(z=>{const e=new THREE.Mesh(new THREE.BoxGeometry(.46,.12,.025),trimM);e.position.set(0,.03,z);return e}),po=[-.5,.5].map(z=>{const e=new THREE.Mesh(new THREE.BoxGeometry(.06,.24,.06),trimM);e.position.set(.05,-.12,z);return e});pl.rotation.z=.12;spoil.add(pl,...ep,...po);spoil.position.set(-1.9,1.0,0);spoil.visible=false;body.add(spoil);bd.follow(-1.9,1.0,0,(x,y,z)=>{spoil.position.x=-1.9+x;spoil.position.z=z})}
 const sw=new THREE.Group();sw.position.set(.7,1.0,.42);sw.add(new THREE.Mesh(new THREE.TorusGeometry(.17,.022,8,20).rotateY(Math.PI/2),M(0x111111)),new THREE.Mesh(new THREE.BoxGeometry(.02,.03,.32),M(0x111111)));body.add(sw);
 carG.add(body);scene.add(carG);
 const tyreM=M(0x0a0a0b,{roughness:.9,metalness:0}),rimM=M(0xb8bcc4,{roughness:.3,metalness:.9}),discM=M(0x3a3d44,{roughness:.5,metalness:.8}),wheels=[];
 [[A,-.88,1],[A,.88,1],[-B,-.88,0],[-B,.88,0]].forEach(w=>{const piv=new THREE.Group(),spin=new THREE.Group();piv.position.set(w[0],.32,w[1]);
  spin.add(new THREE.Mesh(WG.tyre,tyreM),new THREE.Mesh(WG.rim,rimM),new THREE.Mesh(WG.disc,discM));
- piv.add(spin);carG.add(piv);wheels.push({piv,spin,f:w[2]})});
-carG.traverse(o=>{if(o.isMesh)o.castShadow=true});envMats.push([bodyM,.4],[bodyD,.4],[glassM,1],[rimM,.8]);if(envTex)envMats.forEach(m=>{m[0].envMap=envTex});
+ piv.add(spin);carG.add(piv);const wo={piv,spin,f:w[2],dy:0};wheels.push(wo);const sd=w[1]>0?1:-1;
+ bd.follow(w[0],.32,w[1],(x,y,z)=>{piv.position.x=w[0]+Math.max(-.6,Math.min(.6,x*.9));piv.position.z=w[1]+Math.max(-.35,Math.min(.35,z*.9));wo.dy=Math.max(-.45,Math.min(.45,x*.4*sd-z*.5*sd))})});   // s24: crushed corners push the wheel back / knock it out of line
+carG.traverse(o=>{if(o.isMesh)o.castShadow=!o.userData.ns});envMats.push([bodyM,.4],[bodyD,.4],[glassM,1],[rimM,.8]);if(envTex)envMats.forEach(m=>{m[0].envMap=envTex});
 return{carG,body,bodyM,bodyD,bd,spoil,inter,tailM,glassM,cab,roof,pillars,sw,wheels,rimM}};
 const PL=mk(),{carG,body,bodyM,bodyD,bd,spoil,inter,tailM,glassM,cab,roof,pillars,sw,wheels,rimM}=PL;
 // opponent (multiplayer ghost): second car + its own headlights, hidden until a peer is connected
@@ -150,7 +165,7 @@ function skid(x1,y1,x2,y2,z){const dx=x2-x1,dy=y2-y1,l=Math.hypot(dx,dy)||1,nx=-
  sp.set([x1+nx,yy,y1+nz,x1-nx,yy,y1-nz,x2-nx,yy,y2-nz,x2+nx,yy,y2+nz],(sk++%SN)*12);sg.attributes.position.needsUpdate=true}
 const clear=()=>{sp.fill(0);sk=0;sg.attributes.position.needsUpdate=true;if(typeof smk!=='undefined')smk.clear()};
 // per-car look: paint colour, slight body proportions, open-top roadster
-function setCarOn(o,s,ci){const pc=Cars.paints[ci%Cars.paints.length],b=s.body||[1,1,1];o.open=s.roof===false;o.bodyM.color.setHex(pc[1]);o.bodyD.color.setHex(pc[1]);o.body.scale.set(b[0],b[1],b[2]);o.bd.sc=[b[0],b[1],b[2]];o.bd.repair();o.spoil.visible=!!s.spoiler;if(s.spoiler){o.spoil.scale.set(1,s.spoiler>1?1:.55,1);o.spoil.position.y=s.spoiler>1?1.0:.9}o.roof.visible=!o.open;o.pillars.forEach(p=>p.visible=!o.open);o.cab.scale.y=o.open?.27:.6;o.cab.position.y=o.open?1.035:1.2}
+function setCarOn(o,s,ci){const pc=Cars.paints[ci%Cars.paints.length],b=s.body||[1,1,1];o.open=s.roof===false;o.bodyM.color.setHex(pc[1]);o.bodyD.color.setHex(pc[1]);o.body.scale.set(b[0],b[1],b[2]);o.bd.sc=[b[0],b[1],b[2]];o.bd.repair();o.spoil.visible=!!s.spoiler;if(s.spoiler){o.spoil.scale.set(1,s.spoiler>1?1:.55,1);o.spoil.position.y=s.spoiler>1?1.0:.9}o.roof.visible=!o.open;o.pillars.forEach(p=>p.visible=!o.open);o.cab.scale.y=o.open?.32:.68;o.cab.position.y=o.open?1.01:1.19;o.bd.rebase()}
 const setCar=(s,ci)=>setCarOn(PL,s,ci),setGhost=(s,ci)=>setCarOn(GH,s,ci);
 // opponent car: eased towards the last network packet (extrapolated by its velocity), wheels / brake lights from the packet
 const gs={x:0,y:0,th:0,fr:0,init:false};
@@ -184,25 +199,37 @@ const rain=(()=>{const q=Cfg.q(),N=q.far<.9?380:q.far<1?650:950,pos=new Float32A
    'float d=length(vec2(x,z))/(B.x*.5);vA=uA*(1.-smoothstep(.55,1.,d))*(e>.5?.25:1.);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
   fragmentShader:'uniform vec3 uCol;varying float vA;void main(){gl_FragColor=vec4(uCol,vA*.8);}'});
  const l=new THREE.LineSegments(g,m);l.frustumCulled=false;l.visible=false;l.renderOrder=5;scene.add(l);return l})();
+const RGD=[.93,1.5,.7];   // s23: default roll-plane box (half-width, height, CG height); physics.js overrides per car in c.rg
 function draw(c,S,dt){
  const tg=+S.day||0;if(k<0)k=tg;else k+=Math.max(-dt/2,Math.min(dt/2,tg-k));wx+=((Cfg.rain?1:0)-wx)*Math.min(1,dt*.45);if(Math.abs(wx-(Cfg.rain?1:0))<.004)wx=Cfg.rain?1:0;
  if(wx!==wxA){wxA=wx;kApplied=-9;rainU.uA.value=wx;for(const m of ribM)m.roughness=.85-.45*wx;if(ribM[0])ribM[0].color.setScalar(1-.3*wx);if(curMap&&curMap.gfx&&curMap.gfx.wet)curMap.gfx.wet(wx)}
  if(k!==kApplied)applyTime();
- const zc=c.z||0;carG.position.set(c.x,zc,c.y);carG.rotation.y=-c.th;carG.rotation.z=c.pz||0;   // flyovers: car sits on the deck (c.z) and pitches with the ramp (c.pz)
+ const zc=c.z||0;carG.position.set(c.x,zc,c.y);carG.rotation.y=-c.th;carG.rotation.z=c.pz||0;
+ {const ph=c.roll||0;carG.rotation.order='YZX';carG.rotation.x=ph;   // s22 rollover: rotate about the car's centre (0,.7,0), then lift so the lowest corner touches the ground
+  if(ph){const rg=c.rg||RGD,s=Math.sin(ph),co=Math.cos(ph),a=-c.th,dy=rg[2]-rg[2]*co,dl=-rg[2]*s;let mn=1e9;for(const yy of[0,rg[1]])for(const zz of[-rg[0],rg[0]])mn=Math.min(mn,dy+yy*co-zz*s);carG.position.x+=dl*Math.sin(a);carG.position.z+=dl*Math.cos(a);carG.position.y=zc+dy-mn}}   // flyovers: car sits on the deck (c.z) and pitches with the ramp (c.pz)
  body.rotation.z+=(.005*c.axf-body.rotation.z)*.15;body.rotation.x+=(-.006*c.vx*c.r-body.rotation.x)*.15;  // squat/dive + body roll
- fr-=c.vx/.32*dt;rr-=c.wr*dt;wheels.forEach(w=>{w.piv.rotation.y=w.f?-c.del:0;w.spin.rotation.z=w.f?fr:rr});
+ fr-=c.vx/.32*dt;rr-=c.wr*dt;wheels.forEach(w=>{w.piv.rotation.y=(w.f?-c.del:0)+(w.dy||0);w.spin.rotation.z=w.f?fr:rr});
  tailM.emissive.setHex(S.brk>.1?0xff2a2a:0x2a0404);
  lights.forEach((l,i)=>{l.intensity=bd.hl[i]*lm*(S.dip?4*(1-.7*k):2.4*(1-sst(.35,.95,k)));l.distance=S.dip?150:55;l.angle=S.dip?.26:.55});
  sw.rotation.x=c.del*3;sw.visible=!!S.cockpit&&!S.menu;const cp0=!!S.cockpit&&!S.menu;bodyM.roughness=bodyD.roughness=cp0?.8:.3;bodyD.emissiveIntensity=.05+.2*k;glassM.emissiveIntensity=bd.cracked*(.15+.45*k);inter.visible=!cp0;roof.visible=!PL.open&&!cp0;pillars.forEach(p=>p.visible=!PL.open&&!cp0); // rougher paint in cockpit view: no sun glare on the bonnet
- if(c.dq&&c.dq.length){if(!S.menu)for(const q of c.dq)bd.hit(q[0],q[1],q[2],q[3],c);c.dq.length=0}   // s20 damage events from physics.js (dent / scratch / cracks / loose parts)
+ if(c.dq&&c.dq.length){if(!S.menu)for(const q of c.dq)bd.hit(q[0],q[1],q[2],q[3],c,q[4],q[5],q[7]||0,q[6],q[8]);c.dq.length=0}   // s20 damage events from physics.js (dent / scratch / cracks / loose parts)
  bd.flush(performance.now(),c);if(bd.deb.length)bd.update(dt);
  if(bd.z.f>.6&&c.run&&!S.menu&&Cfg.q().spots>1&&(dmgT-=dt)<=0){dmgT=.09-.05*Math.min(1,bd.z.f-.6);const ca=Math.cos(c.th),sa=Math.sin(c.th);smk.emit(c.x+ca*1.5,c.y+sa*1.5,c.vx*ca*.6+(Math.random()-.5),c.vx*sa*.6+(Math.random()-.5),0x555555,.7,.35+.25*Math.min(1,bd.z.f-.6),c.z)}   // wrecked front end: engine smoke
  carG.updateMatrixWorld(true);
+ cam.up.set(0,1,0);
+ // free look (input.js sets S.lookYaw / S.lookPitch by dragging): camera only. Eases back to the default view 1.2 s after release; menus reset it at once.
+ if(S.menu){S.lookYaw=S.lookPitch=S.lookIdle=0}
+ else if(S.lookHeld)S.lookIdle=0;
+ else if(S.lookYaw||S.lookPitch){S.lookIdle+=dt;if(S.lookIdle>1.2){const q=1-Math.exp(-dt*4.5);S.lookYaw-=S.lookYaw*q;S.lookPitch-=S.lookPitch*q;if(Math.abs(S.lookYaw)<.003&&Math.abs(S.lookPitch)<.003)S.lookYaw=S.lookPitch=0}}
+ const lkY=S.lookYaw||0,lkP=S.lookPitch||0;
  if(S.menu){const gg=S.menuCam==='garage';mA+=dt*(gg?.5:.22);const r=gg?6.6:7.8,sh=2.4,cx=Math.cos(mA),cz=Math.sin(mA); // showroom orbit, car sits right of the menu panel
   cam.position.set(c.x+cx*r,(gg?1.7:2.1)+zc,c.y+cz*r);cam.lookAt(c.x-cz*sh,.75+zc,c.y+cx*sh);cam.fov=gg?38:42}
- else if(S.cockpit){cam.position.copy(body.localToWorld(new V(-.1,1.2,.42)));cam.lookAt(body.localToWorld(new V(30,1.15,.42)));cam.fov=75}
+ else if(S.cockpit){cam.position.copy(body.localToWorld(new V(-.1,1.2,.42)));if(c.roll)cam.up.copy(body.localToWorld(new V(-.1,2.2,.42))).sub(cam.position).normalize();{const y=Math.max(-2.6,Math.min(2.6,lkY)),p=Math.max(-.8,Math.min(.7,lkP)),cp=Math.cos(p);cam.lookAt(body.localToWorld(new V(-.1+30.1*cp*Math.cos(y),1.15+30*Math.sin(p),.42+30*cp*Math.sin(y))))}   // head turns (zeros = straight ahead)
+  cam.fov=75}
  else{camA+=(((c.th-camA+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI)*Math.min(1,dt*4);const fx=Math.cos(camA),fz=Math.sin(camA);
-  cam.position.set(c.x-fx*7.5,2.9+zc,c.y-fz*7.5);cam.lookAt(c.x+fx*6,1+zc,c.y+fz*6);cam.fov=62+Math.min(Math.abs(c.vx)/60,1)*12}
+  // orbit about the car: radius / elevation of the default view (7.5 m back, 1.9 m up) + the look offsets; the aim point slides from "6 m ahead" to "the car" as you orbit
+  const R=7.737,e=Math.max(.03,Math.min(1.35,.2478-lkP)),h=camA+lkY,ce=Math.cos(e),m=Math.min(1,Math.hypot(lkY,lkP*1.5)/.4);
+  cam.position.set(c.x-Math.cos(h)*R*ce,Math.max(.6+zc,1+zc+R*Math.sin(e)),c.y-Math.sin(h)*R*ce);cam.lookAt(c.x+fx*6*(1-m),1+zc,c.y+fz*6*(1-m));cam.fov=62+Math.min(Math.abs(c.vx)/60,1)*12}
  if(c.shake>0&&!S.menu){const q=c.shake*c.shake*.5;cam.position.x+=(Math.random()-.5)*q;cam.position.y+=(Math.random()-.5)*q;cam.position.z+=(Math.random()-.5)*q} // crash shake
  cam.updateProjectionMatrix();
  // sky follows the camera; sun shadow follows the car
@@ -225,4 +252,4 @@ function setMap(m){curMap=m;kApplied=-9;const other=m.id!=='circuit';circ.visibl
  if(other&&!m.gfx&&typeof CityGfx!=='undefined')m.gfx=CityGfx.build(api,m);
  for(const id in Maps){const o=Maps[id];if(o.gfx)o.gfx.group.visible=o===m}
  hillF.visible=hillN.visible=true;kApplied=-9;clear()}
-return{applyQuality,setDyn,dyn:()=>dynK,setMap,api,draw,skid,clear,setCar,setGhost,ghost,toScreen,repair:()=>bd.repair(),dmg:()=>bd.pct(),hit:(lx,lz,p,t)=>bd.hit(lx,lz,p,t,Car),flushNow:()=>bd.flush(1e12,Car),smoke:smk.emit,snapTime(v){k=v;applyTime()},snapWx(v){wx=v;wxA=-1},wx:()=>wx}})();
+return{applyQuality,setDyn,dyn:()=>dynK,setMap,api,draw,skid,clear,setCar,setGhost,ghost,toScreen,repair:()=>bd.repair(),dmg:()=>bd.pct(),hit:(lx,lz,p,t,hy,nx,ny,nz,wd)=>bd.hit(lx,lz,p,t,Car,hy,nx,ny,nz,wd),flushNow:()=>bd.flush(performance.now(),Car,true),flying:()=>bd.deb.filter(b=>!b.rest).length,debris:()=>bd.deb.map(b=>({k:b.p.kind,y:+b.m.position.y.toFixed(2),fy:b.fy,rest:b.rest,par:b.m.parent&&b.m.parent.type})),stepDeb:dt=>bd.update(dt),smoke:smk.emit,snapTime(v){k=v;applyTime()},snapWx(v){wx=v;wxA=-1},wx:()=>wx}})();

@@ -10,7 +10,7 @@ const Cars=[
 Cars.paints=[['Red',0xc0392b],['Blue',0x2f6fdd],['Yellow',0xe8b923],['White',0xe9edf2],['Green',0x1e9e5a],['Orange',0xe8731a],['Black',0x16181d]];
 
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const Cfg=Object.assign({car:'coupe',cols:{},master:.8,engine:.8,sfx:.8,shiftSnd:1,steerSens:1,dead:.1,clutch:1,engStart:1,units:'kmh',cam:'chase',day:0,fs:1,tclutch:1,tsteer:1,assist:1,trans:0,gfx:'high',fps:0,cap:60,dyn:1,rain:0,smap:1,map:'circuit'},store.get('stickshift.cfg')||{gfx:(typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches)||(typeof navigator!=='undefined'&&(navigator.hardwareConcurrency||8)<=4)?'med':'high'});
+const Cfg=Object.assign({car:'coupe',cols:{},master:.8,engine:.8,sfx:.8,shiftSnd:1,steerSens:1,dead:.1,clutch:1,engStart:1,units:'kmh',cam:'chase',day:0,fs:1,tclutch:1,tsteer:1,assist:1,trans:0,gfx:'high',fps:0,cap:60,dyn:1,rain:0,dmgfx:1,smap:1,map:'circuit'},store.get('stickshift.cfg')||{gfx:(typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches)||(typeof navigator!=='undefined'&&(navigator.hardwareConcurrency||8)<=4)?'med':'high'});
 if(!Cars.some(c=>c.id===Cfg.car))Cfg.car='coupe';if(!Cfg.cols||typeof Cfg.cols!=='object')Cfg.cols={};if(!Maps[Cfg.map])Cfg.map='circuit';
 // Graphics presets. pr = max pixel ratio, scale = render-resolution factor, map = shadow-map size (0 = no shadows), spots = headlights, far = view distance factor, smoke = emit 1 in N tyre-smoke puffs
 Cfg.Q={low:{pr:1,scale:.7,map:0,spots:1,far:.55,smoke:4},med:{pr:1.25,scale:1,map:1024,spots:2,far:.85,smoke:3},high:{pr:2,scale:1,map:2048,spots:2,far:1,smoke:2}};

@@ -1,5 +1,5 @@
 // Big map: click / tap the mini-map (or press M, pad L3) to open a full-screen map you can drag, zoom (wheel / pinch / + -) and read.
-// The car is frozen while it is open (not during a multiplayer race, where it cannot be opened). Close: Esc, M, X button, pad B / L3.
+// The car is frozen while it is open (not during a multiplayer race, where it cannot be opened). Close: Esc, X key, M, the X button, pad B / L3.
 const BigMap=(()=>{
 const st=document.createElement('style');st.textContent=
 '#bmap{position:fixed;inset:0;z-index:8;display:none;background:#05070d;touch-action:none}'+
@@ -9,7 +9,7 @@ const st=document.createElement('style');st.textContent=
 '#bmap button:hover{background:#1c2740}#bmap button:active{background:#2a3a60}';
 document.head.appendChild(st);
 const root=document.createElement('div');root.id='bmap';
-root.innerHTML='<canvas></canvas><div class="bt"><button data-a="x" title="Close (Esc / M)">\u2715</button><button data-a="in" title="Zoom in (+)">+</button><button data-a="out" title="Zoom out (-)">\u2212</button><button data-a="car" title="Centre on car (Space)">\u2316</button><button data-a="fit" title="Whole map (Home)">\u2922</button></div>';
+root.innerHTML='<canvas></canvas><div class="bt"><button data-a="x" title="Close (Esc / X / M)">\u2715</button><button data-a="in" title="Zoom in (+)">+</button><button data-a="out" title="Zoom out (-)">\u2212</button><button data-a="car" title="Centre on car (Space)">\u2316</button><button data-a="fit" title="Whole map (Home)">\u2922</button></div>';
 document.body.appendChild(root);
 const cv=root.querySelector('canvas'),g=cv.getContext('2d');
 let open=false,W=1,H=1,dpr=1,cx=0,cy=0,sc=1,minSc=.05,maxSc=8,fitSc=.1,tw=null,mouse=null,lastT=0,bmap=null,sorted=[],bnd=null;
@@ -53,13 +53,13 @@ cv.addEventListener('pointerup',pup);cv.addEventListener('pointercancel',pup);cv
 cv.addEventListener('wheel',e=>{e.preventDefault();tw=null;zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*(e.deltaMode===1?.05:.0015)))},{passive:false});
 cv.addEventListener('dblclick',e=>{tw=null;const wx=cx+(e.clientX-W/2)/sc,wy=cy+(e.clientY-H/2)/sc;go(wx,wy,sc*2)});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
-root.querySelector('.bt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;b.blur();const a=b.dataset.a;
+root.querySelector('.bt').addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;b.blur();const a=b.dataset.a;
  if(a==='x')close();else if(a==='in')go(cx,cy,(tw?tw.sc:sc)*1.6);else if(a==='out')go(cx,cy,(tw?tw.sc:sc)/1.6);else if(a==='car')toCar();else if(a==='fit')toFit()});
 
 // ---- keyboard (captured first so the car keys do nothing while the map is open; M is left to input.js so it toggles)
 const KEYS=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','Equal','NumpadAdd','Minus','NumpadSubtract','Space','Enter','Home','Digit0'];
 addEventListener('keydown',e=>{if(!open)return;const k=e.code;
- if(k==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();return}
+ if(k==='Escape'||k==='KeyX'){e.preventDefault();e.stopImmediatePropagation();close();return}   // s25: X closes too (it is gear-up while driving, so swallow it)
  if(k==='KeyM'||!KEYS.includes(k))return;e.preventDefault();e.stopImmediatePropagation();held[k]=1;tw=null;
  if(k==='Equal'||k==='NumpadAdd')go(cx,cy,(tw?tw.sc:sc)*1.4);else if(k==='Minus'||k==='NumpadSubtract')go(cx,cy,(tw?tw.sc:sc)/1.4);
  else if(k==='Space'||k==='Enter')toCar();else if(k==='Home'||k==='Digit0')toFit()},true);
@@ -68,7 +68,8 @@ addEventListener('keyup',e=>{held[e.code]=0});addEventListener('blur',()=>{for(c
 // ---- open by clicking the mini-map (rect published by hud.js as Hud.mr)
 const inMini=(x,y)=>{const r=Hud.mr;return r&&x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h};
 const canOpen=()=>!open&&Game.mode==='play'&&!Net.racing;
-addEventListener('click',e=>{if(canOpen()&&inMini(e.clientX,e.clientY))show()});
+addEventListener('click',e=>{if(e.target&&e.target.closest&&e.target.closest('#bmap'))return;   // s25: the map's own buttons sit over the mini-map rect: the X click closed the map and then re-opened it
+ if(canOpen()&&inMini(e.clientX,e.clientY))show()});
 addEventListener('mousemove',e=>{if(open)return;document.body.style.cursor=canOpen()&&inMini(e.clientX,e.clientY)?'pointer':''},true);
 
 // ---- called every frame by main.js while open

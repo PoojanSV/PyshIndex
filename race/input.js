@@ -1,6 +1,6 @@
 // Input: Gamepad (standard mapping) with keyboard fallback. Exposes Input.S
 const Input=(()=>{
-const K={},P={},S={mapEdge:0,steer:0,thr:0,brk:0,clu:0,gear:0,stick:[0,0],dipEdge:0,analogClutch:true,clutchEdge:0,cockpit:false,dip:false,day:false,dayEdge:0,startEdge:0,camEdge:0,resetEdge:0,pauseEdge:0,trackEdge:0,autoMode:'',pad:null,nav:[],menu:true,menuCam:'main',selReq:null,auto:false};
+const K={},P={},S={mapEdge:0,steer:0,thr:0,brk:0,clu:0,gear:0,stick:[0,0],dipEdge:0,analogClutch:true,clutchEdge:0,cockpit:false,dip:false,day:false,dayEdge:0,startEdge:0,camEdge:0,resetEdge:0,pauseEdge:0,trackEdge:0,lookYaw:0,lookPitch:0,lookHeld:false,lookIdle:0,autoMode:'',pad:null,nav:[],menu:true,menuCam:'main',selReq:null,auto:false};
 const T={steer:null,thr:0,brk:0,clu:0,dip:0,active:false}; // touch controls write here (touch.js); active = on-screen controls visible
 let flick=0,zone=false,kbGear=0,latch=0,pend=null,shiftT=0,mode=1,lastQ=0,ag=1,agT=0; // mode/ag/agT: automatic gearbox (D / R / N, gear in use, shift hold-off)
 addEventListener('keydown',e=>{if(!K[e.code]){K[e.code]=1;const c=e.code;
@@ -11,6 +11,17 @@ addEventListener('keydown',e=>{if(!K[e.code]){K[e.code]=1;const c=e.code;
   if(c==='KeyF'&&window.Touch)Touch.toggle()}}
  if(/Arrow|Space/.test(e.code)&&!(e.target&&/TEXTAREA|INPUT|BUTTON/.test(e.target.tagName)&&e.code==='Space'))e.preventDefault()});
 addEventListener('keyup',e=>K[e.code]=0);
+// ---- free look: drag on the game view (mouse left / right button, or one finger on empty screen) turns the CAMERA only (S.lookYaw / S.lookPitch).
+// Nothing here touches steering, pedals or gears. render.js applies the offsets and eases them back to the default view shortly after release.
+{const cv=document.getElementById('c'),PI2=Math.PI*2;let pid=null,lx=0,ly=0,moved=0,dragged=false;
+ const can=()=>typeof Game!=='undefined'&&Game.mode==='play'&&!(typeof BigMap!=='undefined'&&BigMap.open);
+ cv.addEventListener('pointerdown',e=>{dragged=false;if(pid!==null||!can()||(e.pointerType==='mouse'&&e.button>2))return;pid=e.pointerId;lx=e.clientX;ly=e.clientY;moved=0;S.lookHeld=true;try{cv.setPointerCapture(pid)}catch(_){}});
+ cv.addEventListener('pointermove',e=>{if(e.pointerId!==pid)return;const dx=e.clientX-lx,dy=e.clientY-ly;lx=e.clientX;ly=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);
+  S.lookYaw=((S.lookYaw+dx*.0065+Math.PI)%PI2+PI2)%PI2-Math.PI;S.lookPitch=Math.max(-1.2,Math.min(.9,S.lookPitch-dy*.005))});   // drag right = view turns right, drag up = look up
+ const end=e=>{if(e.pointerId!==pid)return;pid=null;S.lookHeld=false;dragged=moved>6};
+ cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+ cv.addEventListener('contextmenu',e=>{if(can())e.preventDefault()});
+ addEventListener('click',e=>{if(dragged){dragged=false;e.stopImmediatePropagation()}},true);addEventListener('pointerdown',()=>{dragged=false},true);}   // s25: a drag whose click never came (touch) must not swallow the NEXT click (e.g. the map's X button)   // a camera drag that ends over the mini-map must not open the big map
 // Left stick -> gear. 8 sectors of 45deg; E/W = neutral channel. Hysteresis on stick magnitude.
 function stickGear(x,y){const m=Math.hypot(x,y);if(m<(zone?.4:.65)){zone=false;return null}zone=true;
  const a=(Math.atan2(x,-y)*180/Math.PI+360)%360;return[3,5,0,-1,4,2,0,1][Math.round(a/45)%8]}
@@ -47,4 +58,4 @@ function autoClutch(){const c=Car,g=c.gear;if(shiftT>0||pend!==null)return 1;if(
  if(lock>=1800)return S.brk>.05?.95:0;if(S.brk>.05||S.thr<.05)return .95;return .62-.4*(lock/1800)}
 // touch gear tap: with the clutch assist on, the clutch dips first and the gear is engaged once it is down (neutral needs no clutch)
 function setGear(g,assist){if(assist&&Cfg.tclutch&&!Cfg.trans&&g!==0){pend=g;shiftT=.5}else{kbGear=g;pend=null}}
-return{S,T,poll,setGear,selTouch(s){S.selReq=s},reset(){S.selReq=null;latch=0;kbGear=0;S.gear=0;pend=null;shiftT=0;mode=1;lastQ=0;ag=1;agT=0}}})();
+return{S,T,poll,setGear,selTouch(s){S.selReq=s},reset(){S.lookYaw=S.lookPitch=S.lookIdle=0;S.selReq=null;latch=0;kbGear=0;S.gear=0;pend=null;shiftT=0;mode=1;lastQ=0;ag=1;agT=0}}})();
