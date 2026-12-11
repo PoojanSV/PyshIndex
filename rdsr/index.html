@@ -1,0 +1,749 @@
+<title>Flat listing card</title>
+<meta name="claude:search" content="A phone-style real estate listing page for a flat, branded Realesate. Switch between Buy and Rent to see the price, open the room photo full screen, read the address with copy and map buttons, and use a bottom dock with a slide-to-call knob, WhatsApp and Instagram. Controls use frosted liquid-glass refraction. Resembles a link-in-bio or app home screen.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+  /* Layout: a white phone-sized card on a dark stage.
+     Fixed header and Buy/Rent row on top, a scrolling listing in the middle,
+     and a floating liquid-glass dock (slide to call, WhatsApp, Instagram) pinned to the bottom. */
+  :root {
+    --stage: #1f1f1f;
+    --card: #ffffff;
+    --ink: #111318;
+    --muted: #5d626c;
+    --line: #e4e6eb;
+    --panel: #f3f4f7;
+    --call: #00b800;
+    --wa: #25d366;
+    --focus: #2563eb;
+    --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --dock: 76px;
+    color-scheme: light;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    background: var(--stage);
+    color: var(--ink);
+    font-family: var(--font);
+    font-size: 16px;
+    line-height: 1.45;
+    padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
+  }
+
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; -webkit-tap-highlight-color: transparent; }
+  a { color: inherit; -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+
+  .stage { min-height: 100svh; display: grid; place-items: center; padding-block: 16px; }
+
+  .card {
+    position: relative;
+    width: 100%;
+    max-width: 440px;
+    height: min(902px, calc(100svh - 32px));
+    min-height: 600px;
+    background: var(--card);
+    border-radius: 36px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  /* ---------- Header ---------- */
+  .top { padding: 20px 22px 0; }
+  .brand { display: flex; align-items: center; gap: 16px; text-align: left; border-radius: 44px; }
+  .logo {
+    width: 80px; height: 80px; flex: none; border-radius: 50%;
+    background: #b3b3b3; border: 1px solid #000; color: #fff;
+    display: grid; place-items: center; font-size: 22px; font-weight: 400;
+  }
+  .name { font-size: 26px; font-weight: 500; letter-spacing: -0.01em; }
+
+  .tags {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 54px 54px;
+    gap: 10px;
+    height: 54px;
+    margin: 14px 22px 0;
+  }
+
+  /* ---------- Liquid glass ---------- */
+  .glass {
+    position: relative;
+    border-radius: 40px;
+    color: var(--ink);
+    background: linear-gradient(100deg, rgb(150 154 164 / 0.32), rgb(150 154 164 / 0.12));
+    -webkit-backdrop-filter: blur(6px) saturate(160%);
+    backdrop-filter: blur(6px) saturate(160%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.7),
+      inset 0 -1px 0 rgb(255 255 255 / 0.18),
+      inset 0 0 0 1px rgb(20 24 36 / 0.09),
+      inset 0 -12px 18px -12px rgb(0 0 0 / 0.14),
+      0 10px 26px rgb(24 28 40 / 0.16);
+  }
+  .glass::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(120% 70% at 25% 0%, rgb(255 255 255 / 0.55), transparent 55%);
+  }
+  .glass > * { position: relative; }
+  .glass.is-refracting {
+    -webkit-backdrop-filter: var(--lg-filter) blur(1px) saturate(160%);
+    backdrop-filter: var(--lg-filter) blur(1px) saturate(160%);
+  }
+
+  /* glass lying on the photo keeps the neutral recipe */
+  .glass.on-photo {
+    color: #fff;
+    background: rgb(255 255 255 / 0.10);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.6),
+      inset 0 -1px 0 rgb(255 255 255 / 0.15),
+      inset 0 0 0 1px rgb(255 255 255 / 0.2),
+      0 10px 30px rgb(0 0 0 / 0.25);
+  }
+  .glass.on-photo::before { background: radial-gradient(120% 70% at 25% 0%, rgb(255 255 255 / 0.35), transparent 55%); }
+
+  .tag {
+    border-radius: 24px;
+    display: grid;
+    place-items: center;
+    font-size: 20px;
+    font-weight: 500;
+    min-width: 0;
+    transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1), color 0.2s ease;
+  }
+  .tag.round { border-radius: 50%; }
+  .tag:active { transform: scale(0.93); }
+  .tag[aria-pressed="true"].mode {
+    color: #fff;
+    background: linear-gradient(100deg, rgb(24 26 32 / 0.88), rgb(24 26 32 / 0.7));
+  }
+  .tag[aria-pressed="true"].mode::before { background: radial-gradient(120% 70% at 25% 0%, rgb(255 255 255 / 0.28), transparent 55%); }
+  .tag svg { display: block; }
+  .tag.save[aria-pressed="true"] svg path { fill: #e5484d; stroke: #e5484d; }
+
+  /* ---------- Scrolling listing ---------- */
+  .scroll {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 14px 22px 160px;
+    scrollbar-width: none;
+    scroll-behavior: smooth;
+  }
+  .scroll::-webkit-scrollbar { display: none; }
+
+  .hero {
+    position: relative;
+    aspect-ratio: 368 / 276;
+    border-radius: 34px;
+    overflow: hidden;
+    background: #6d6d6d url("room.jpg") center / cover no-repeat;
+  }
+  .hero-photo { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; cursor: zoom-in; }
+  .caption {
+    position: absolute;
+    left: 5.4%;
+    right: 5.4%;
+    bottom: 12px;
+    height: 70px;
+    border-radius: 35px;
+    padding-inline: 34px 26px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 22px;
+    font-weight: 400;
+    text-align: left;
+    text-shadow: 0 1px 8px rgb(0 0 0 / 0.35);
+    transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  .caption:active { transform: scale(0.97); }
+
+  section.block { margin-top: 22px; }
+  .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0; }
+
+  .price { display: grid; gap: 2px; margin-top: 20px; }
+  .price strong { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .price span.note { color: var(--muted); font-size: 15px; }
+  .blurb { margin: 12px 0 0; color: #30343c; max-width: 62ch; }
+
+  .panel { background: var(--panel); border-radius: 26px; padding: 18px; }
+  .addr { margin: 8px 0 0; font-size: 18px; font-weight: 500; line-height: 1.4; font-style: normal; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+  .btn {
+    height: 44px; padding-inline: 20px; border-radius: 999px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: 600; text-decoration: none;
+    transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  .btn:active { transform: scale(0.95); }
+  .btn.solid { background: var(--ink); color: #fff; }
+  .btn.line { background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+
+  .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 12px 0 0; }
+  .facts div { background: var(--panel); border-radius: 22px; padding: 14px 16px; min-width: 0; }
+  .facts dt { color: var(--muted); font-size: 13px; }
+  .facts dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+  .chips li { border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; font-size: 14px; }
+
+  .foot { margin: 26px 0 0; color: var(--muted); font-size: 13px; }
+
+  /* ---------- Dock ---------- */
+  .dock {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 14px;
+    padding: 12px;
+    border-radius: 44px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--dock) var(--dock);
+    gap: 12px;
+    align-items: center;
+    z-index: 5;
+  }
+
+  .track {
+    --p: 0;
+    --fill: 0px;
+    position: relative;
+    height: var(--dock);
+    border-radius: 999px;
+    background-color: rgb(255 255 255 / 0.42);
+    background-image: linear-gradient(90deg, rgb(0 184 0 / 0.30), rgb(0 184 0 / 0.14) var(--fill), transparent var(--fill));
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.75), inset 0 2px 8px rgb(0 0 0 / 0.08);
+    overflow: hidden;
+  }
+  .knob {
+    position: absolute;
+    left: 10px;
+    top: 10px;
+    width: calc(var(--dock) - 20px);
+    height: calc(var(--dock) - 20px);
+    border-radius: 50%;
+    background: var(--call);
+    display: grid;
+    place-items: center;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    box-shadow: inset 0 2px 3px rgb(255 255 255 / 0.5), inset 0 -3px 6px rgb(0 0 0 / 0.18), 0 4px 12px rgb(0 120 0 / 0.35);
+    transition: transform 0.45s cubic-bezier(0.2, 1.1, 0.3, 1.25);
+    z-index: 2;
+  }
+  .knob.drag { transition: none; cursor: grabbing; }
+  .knob svg { display: block; pointer-events: none; }
+  .call-label {
+    position: absolute;
+    left: calc(var(--dock) + 2px);
+    right: 14px;
+    top: 0;
+    bottom: 0;
+    display: grid;
+    place-items: center;
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    pointer-events: none;
+    opacity: max(0, calc(1 - var(--p) * 1.6));
+    background: linear-gradient(100deg, #3a3e47 35%, #fff 50%, #3a3e47 65%) 0 0 / 250% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+    animation: shimmer 2.6s linear infinite;
+    white-space: nowrap;
+  }
+  @keyframes shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+  .call-number {
+    position: absolute;
+    left: 18px;
+    right: calc(var(--dock) + 4px);
+    top: 0;
+    bottom: 0;
+    display: none;
+    align-items: center;
+    font-size: 16px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-decoration: none;
+    white-space: nowrap;
+    z-index: 1;
+  }
+  .track.done .call-number { display: flex; }
+  .track.done .call-label { display: none; }
+
+  .app {
+    height: var(--dock);
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    text-decoration: none;
+    box-shadow: inset 0 2px 3px rgb(255 255 255 / 0.45), inset 0 -3px 6px rgb(0 0 0 / 0.16), 0 4px 12px rgb(0 0 0 / 0.18);
+    transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  .app:hover { transform: translateY(-2px) scale(1.04); }
+  .app:active { transform: scale(0.93); }
+  .app svg { display: block; }
+  .app.wa { background: var(--wa); }
+  .app.ig { background: linear-gradient(40deg, #ffb347 0%, #f9573b 28%, #d62f89 58%, #7a3fc0 100%); }
+
+  /* ---------- Toast ---------- */
+  .toast {
+    position: absolute;
+    left: 50%;
+    bottom: 140px;
+    transform: translate(-50%, 10px);
+    max-width: calc(100% - 44px);
+    padding: 10px 18px;
+    border-radius: 999px;
+    background: rgb(20 22 28 / 0.9);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 500;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    z-index: 8;
+    text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ---------- Photo viewer ---------- */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: rgb(10 11 14 / 0.94);
+    display: grid;
+    place-items: center;
+    padding: max(20px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(20px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+    color: #fff;
+  }
+  .lb-frame { width: min(100%, 980px); }
+  .lb-img {
+    width: 100%;
+    aspect-ratio: 740 / 384;
+    border-radius: 18px;
+    background: #444 url("room.jpg") top center / 100% auto no-repeat;
+  }
+  .lb-cap { margin: 14px 4px 0; font-size: 15px; color: rgb(255 255 255 / 0.8); }
+  .lb-close {
+    position: absolute;
+    top: max(14px, env(safe-area-inset-top, 0px));
+    right: max(14px, env(safe-area-inset-right, 0px));
+    width: 44px; height: 44px; border-radius: 50%;
+    background: rgb(255 255 255 / 0.14);
+    display: grid; place-items: center;
+  }
+
+  @media (max-width: 380px) {
+    :root { --dock: 62px; }
+    .top { padding-inline: 16px; }
+    .tags { margin-inline: 16px; }
+    .scroll { padding-inline: 16px; }
+    .name { font-size: 23px; }
+    .logo { width: 68px; height: 68px; font-size: 19px; }
+    .dock { left: 10px; right: 10px; gap: 10px; padding: 10px; }
+    .call-label { font-size: 13px; left: calc(var(--dock) - 4px); right: 8px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .scroll { scroll-behavior: auto; }
+    .call-label { animation: none; }
+    .tag, .caption, .btn, .app, .knob, .toast { transition: none; }
+    .app:hover { transform: none; }
+  }
+</style>
+
+<svg id="lg-defs" width="0" height="0" aria-hidden="true" style="position:absolute"></svg>
+
+<main class="stage">
+  <section class="card" id="app" aria-label="Flat listing">
+
+    <header class="top">
+      <!-- Swap the "logo" circle for an <img> when the real logo is ready -->
+      <button class="brand" id="brand" type="button" aria-label="Realesate, back to top">
+        <span class="logo">logo</span>
+        <span class="name">Realesate</span>
+      </button>
+    </header>
+
+    <div class="tags">
+      <button class="tag glass mode" id="modeBuy" type="button" aria-pressed="true">Buy</button>
+      <button class="tag glass mode" id="modeRent" type="button" aria-pressed="false">Rent</button>
+      <button class="tag glass round save" id="save" type="button" aria-pressed="false" aria-label="Save this listing">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+      </button>
+      <button class="tag glass round" id="share" type="button" aria-label="Copy link to this listing">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/></svg>
+      </button>
+    </div>
+
+    <div class="scroll" id="scroll">
+      <div class="hero">
+        <button class="hero-photo" id="openPhoto" type="button" aria-label="View the room photo full screen"></button>
+        <button class="caption glass on-photo" id="toAddress" type="button">
+          <span>Adresse</span>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+      </div>
+
+      <!-- Sample listing details: replace with the real flat -->
+      <div class="price" aria-live="polite">
+        <p class="eyebrow" id="priceLabel">Price</p>
+        <strong id="priceValue">₹1.35 Cr</strong>
+        <span class="note" id="priceNote">Ready to move · Negotiable</span>
+      </div>
+      <p class="blurb">A bright, unfurnished 3 BHK on a high floor, with a wide living room, a balcony window and clean tiled floors throughout.</p>
+
+      <section class="block" id="address" aria-labelledby="addrHead">
+        <div class="panel">
+          <h2 class="eyebrow" id="addrHead">Adresse</h2>
+          <address class="addr" id="addrText">Flat 1204, Sky Residency<br>Sector 9, Main Road<br>City 000000</address>
+          <div class="actions">
+            <button class="btn line" id="copyAddr" type="button">Copy address</button>
+            <a class="btn solid" id="mapLink" href="https://www.google.com/maps" target="_blank" rel="noopener">Open in Maps</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="block" aria-labelledby="factsHead">
+        <h2 class="eyebrow" id="factsHead">The flat</h2>
+        <dl class="facts">
+          <div><dt>Bedrooms</dt><dd>3</dd></div>
+          <div><dt>Bathrooms</dt><dd>3</dd></div>
+          <div><dt>Area</dt><dd>1,850 sq ft</dd></div>
+          <div><dt>Floor</dt><dd>12 of 18</dd></div>
+        </dl>
+        <ul class="chips" aria-label="Features">
+          <li>Balcony</li>
+          <li>Two lifts</li>
+          <li>Covered parking</li>
+          <li>Tiled flooring</li>
+          <li>24×7 security</li>
+        </ul>
+      </section>
+
+      <p class="foot">Listed by Realesate. Prices and details are samples until you replace them.</p>
+    </div>
+
+    <nav class="dock glass" aria-label="Contact">
+      <div class="track" id="track">
+        <div class="knob" id="knob" role="slider" tabindex="0" aria-label="Slide to call" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>
+        </div>
+        <span class="call-label" id="callLabel">Slide to call</span>
+        <a class="call-number" id="callNumber" href="tel:+919000000000">+91 90000 00000</a>
+      </div>
+      <a class="app wa" id="waLink" href="https://wa.me/919000000000" target="_blank" rel="noopener" aria-label="Chat on WhatsApp">
+        <svg width="52" height="52" viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M24 5.5C13.8 5.5 5.5 13.8 5.5 24c0 3.5 1 6.8 2.7 9.6L5.6 42.6l9.3-2.4c2.7 1.5 5.7 2.3 9.1 2.3 10.2 0 18.5-8.3 18.5-18.5S34.2 5.5 24 5.5z" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+          <g transform="translate(11.5 11.5) scale(1.04)"><path fill="#fff" d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></g>
+        </svg>
+      </a>
+      <a class="app ig" href="https://www.instagram.com/" target="_blank" rel="noopener" aria-label="Open Instagram">
+        <svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="#fff" stroke-width="3" aria-hidden="true">
+          <rect x="4.5" y="4.5" width="31" height="31" rx="9"/>
+          <circle cx="20" cy="20" r="7.5"/>
+          <circle cx="29.5" cy="10.5" r="1.4" fill="#fff" stroke="none"/>
+        </svg>
+      </a>
+    </nav>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </section>
+</main>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Room photo" hidden>
+  <button class="lb-close" id="lbClose" type="button" aria-label="Close photo">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+  <div class="lb-frame">
+    <div class="lb-img" role="img" aria-label="Bright empty living room with a balcony window and tiled floor"></div>
+    <p class="lb-cap">Living room, 12th floor</p>
+  </div>
+</div>
+
+<script>
+(() => {
+  /* ===== Edit these ===== */
+  const CONFIG = {
+    phone: "+919000000000",          // used for the call link
+    phoneLabel: "+91 90000 00000",   // shown after the slide completes
+    whatsapp: "919000000000",        // digits only, with country code
+    instagram: "https://www.instagram.com/",
+    modes: {
+      buy:  { label: "Price", value: "₹1.35 Cr",  note: "Ready to move · Negotiable" },
+      rent: { label: "Rent",  value: "₹38,000",   note: "per month · 2 months deposit" }
+    }
+  };
+
+  const $ = (s, r = document) => r.querySelector(s);
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ===== Toast ===== */
+  const toastEl = $("#toast");
+  let toastTimer;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2300);
+  }
+  async function copyText(text, selectEl, okMsg) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(okMsg);
+    } catch (e) {
+      if (selectEl) {
+        const range = document.createRange();
+        range.selectNodeContents(selectEl);
+        const sel = getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        toast("Text selected. Copy it from the menu.");
+      } else {
+        toast("Copying is not available here.");
+      }
+    }
+  }
+
+  /* ===== Header, scrolling ===== */
+  const scroller = $("#scroll");
+  $("#brand").addEventListener("click", () => scroller.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" }));
+  $("#toAddress").addEventListener("click", () => {
+    scroller.scrollTo({ top: $("#address").offsetTop - 12, behavior: reduceMotion ? "auto" : "smooth" });
+  });
+
+  /* ===== Buy / Rent ===== */
+  const modeBtns = { buy: $("#modeBuy"), rent: $("#modeRent") };
+  const addrText = $("#addrText");
+  const addressPlain = () => addrText.innerText.replace(/\s*\n\s*/g, ", ").trim();
+  let mode = "buy";
+  function setMode(next) {
+    mode = next;
+    const m = CONFIG.modes[mode];
+    $("#priceLabel").textContent = m.label;
+    $("#priceValue").textContent = m.value;
+    $("#priceNote").textContent = m.note;
+    for (const k in modeBtns) modeBtns[k].setAttribute("aria-pressed", String(k === mode));
+    const msg = "Hi, I am interested to " + (mode === "buy" ? "buy" : "rent") + " the flat at " + addressPlain() + ".";
+    $("#waLink").href = "https://wa.me/" + CONFIG.whatsapp + "?text=" + encodeURIComponent(msg);
+  }
+  modeBtns.buy.addEventListener("click", () => setMode("buy"));
+  modeBtns.rent.addEventListener("click", () => setMode("rent"));
+  $(".app.ig").href = CONFIG.instagram;
+  $("#mapLink").href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(addressPlain());
+  $("#callNumber").href = "tel:" + CONFIG.phone;
+  $("#callNumber").textContent = CONFIG.phoneLabel;
+  setMode("buy");
+
+  /* ===== Save, copy link, copy address ===== */
+  const saveBtn = $("#save");
+  const KEY = "realesate-saved";
+  try { if (localStorage.getItem(KEY) === "1") saveBtn.setAttribute("aria-pressed", "true"); } catch (e) {}
+  saveBtn.addEventListener("click", () => {
+    const on = saveBtn.getAttribute("aria-pressed") !== "true";
+    saveBtn.setAttribute("aria-pressed", String(on));
+    try { localStorage.setItem(KEY, on ? "1" : "0"); } catch (e) {}
+    toast(on ? "Saved to your shortlist" : "Removed from your shortlist");
+  });
+  $("#share").addEventListener("click", () => copyText(location.href.split("#")[0], null, "Link copied"));
+  $("#copyAddr").addEventListener("click", () => copyText(addressPlain(), addrText, "Address copied"));
+
+  /* ===== Photo viewer ===== */
+  const lb = $("#lightbox");
+  const openBtn = $("#openPhoto");
+  function openLb() { lb.hidden = false; $("#lbClose").focus(); }
+  function closeLb() { lb.hidden = true; openBtn.focus(); }
+  openBtn.addEventListener("click", openLb);
+  $("#lbClose").addEventListener("click", closeLb);
+  lb.addEventListener("click", (e) => { if (e.target === lb) closeLb(); });
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && !lb.hidden) closeLb(); });
+
+  /* ===== Slide to call ===== */
+  const track = $("#track"), knob = $("#knob");
+  let max = 0, off = 0, dragging = false, moved = false, done = false, startX = 0, startOff = 0, resetTimer;
+
+  function apply() {
+    knob.style.transform = "translateX(" + off + "px)" + (dragging ? " scale(1.08)" : "");
+    const p = max ? off / max : 0;
+    track.style.setProperty("--p", p.toFixed(3));
+    track.style.setProperty("--fill", (off + knob.offsetWidth + 10) + "px");
+    knob.setAttribute("aria-valuenow", String(Math.round(p * 100)));
+  }
+  function measure() {
+    const pad = (track.clientHeight - knob.offsetHeight) / 2;
+    max = Math.max(0, track.clientWidth - knob.offsetWidth - pad * 2);
+    off = done ? max : clamp(off, 0, max);
+    apply();
+  }
+  function reset() {
+    clearTimeout(resetTimer);
+    done = false;
+    track.classList.remove("done");
+    off = 0;
+    apply();
+  }
+  function complete() {
+    done = true;
+    off = max;
+    apply();
+    track.classList.add("done");
+    try { const a = document.createElement("a"); a.href = "tel:" + CONFIG.phone; a.click(); } catch (e) {}
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(reset, 7000);
+  }
+  function autoSlide() {
+    if (done) { reset(); return; }
+    off = max;
+    apply();
+    setTimeout(complete, reduceMotion ? 0 : 380);
+  }
+
+  knob.addEventListener("pointerdown", (e) => {
+    if (done) { reset(); return; }
+    dragging = true; moved = false;
+    startX = e.clientX; startOff = off;
+    knob.classList.add("drag");
+    knob.setPointerCapture(e.pointerId);
+    apply();
+  });
+  knob.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - startX;
+    if (Math.abs(dx) > 4) moved = true;
+    off = clamp(startOff + dx, 0, max);
+    apply();
+  });
+  function endDrag() {
+    if (!dragging) return;
+    dragging = false;
+    knob.classList.remove("drag");
+    if (!moved) { autoSlide(); return; }
+    if (max && off >= max * 0.8) complete();
+    else { off = 0; apply(); }
+  }
+  knob.addEventListener("pointerup", endDrag);
+  knob.addEventListener("pointercancel", endDrag);
+  knob.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") { e.preventDefault(); off = clamp(off + max * 0.2, 0, max); apply(); if (off >= max * 0.98) complete(); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); off = clamp(off - max * 0.2, 0, max); apply(); }
+    else if (e.key === "Home") { e.preventDefault(); reset(); }
+    else if (e.key === "End" || e.key === "Enter" || e.key === " ") { e.preventDefault(); autoSlide(); }
+  });
+  new ResizeObserver(measure).observe(track);
+
+  /* ===== Liquid glass: SVG displacement refraction (Chromium only) ===== */
+  function makeDisplacementMap(w, h, r, bezel) {
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    const img = ctx.createImageData(w, h);
+
+    // Signed distance to a rounded rectangle: negative inside, positive outside.
+    const sdf = (x, y) => {
+      const qx = Math.abs(x - w / 2) - (w / 2 - r);
+      const qy = Math.abs(y - h / 2) - (h / 2 - r);
+      return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+    };
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const inset = -sdf(x, y); // distance in from the edge
+        let dx = 0, dy = 0;
+        if (inset > 0 && inset < bezel) {
+          const nx = sdf(x + 1, y) - sdf(x - 1, y); // gradient points outward
+          const ny = sdf(x, y + 1) - sdf(x, y - 1);
+          const len = Math.hypot(nx, ny) || 1;
+          const t = 1 - inset / bezel; // 1 at the rim, 0 where the flat top starts
+          const strength = t * t;
+          dx = (-nx / len) * strength; // sample toward the center near the rim
+          dy = (-ny / len) * strength;
+        }
+        const i = (y * w + x) * 4;
+        img.data[i] = 128 + dx * 127;
+        img.data[i + 1] = 128 + dy * 127;
+        img.data[i + 2] = 128;
+        img.data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return canvas.toDataURL();
+  }
+
+  const isChromium = navigator.userAgentData?.brands?.some((b) => b.brand === "Chromium") ?? false;
+  if (isChromium) {
+    const SVGNS = "http://www.w3.org/2000/svg";
+    const XLINK = "http://www.w3.org/1999/xlink";
+    const defs = $("#lg-defs");
+    let uid = 0;
+
+    const refract = (el) => {
+      const w = el.offsetWidth, h = el.offsetHeight;
+      if (!w || !h) return;
+      let rec = el._lg;
+      if (!rec) {
+        const id = "lg-" + (++uid);
+        const f = document.createElementNS(SVGNS, "filter");
+        f.setAttribute("id", id);
+        f.setAttribute("x", "0"); f.setAttribute("y", "0");
+        f.setAttribute("width", "100%"); f.setAttribute("height", "100%");
+        f.setAttribute("color-interpolation-filters", "sRGB");
+        const img = document.createElementNS(SVGNS, "feImage");
+        img.setAttribute("x", "0"); img.setAttribute("y", "0");
+        img.setAttribute("preserveAspectRatio", "none");
+        img.setAttribute("result", "map");
+        const disp = document.createElementNS(SVGNS, "feDisplacementMap");
+        disp.setAttribute("in", "SourceGraphic");
+        disp.setAttribute("in2", "map");
+        disp.setAttribute("xChannelSelector", "R");
+        disp.setAttribute("yChannelSelector", "G");
+        f.append(img, disp);
+        defs.append(f);
+        rec = el._lg = { img, disp, id };
+        el.style.setProperty("--lg-filter", "url(#" + id + ")");
+      }
+      const min = Math.min(w, h);
+      const raw = getComputedStyle(el).borderTopLeftRadius;
+      let r = raw.endsWith("%") ? (parseFloat(raw) / 100) * min : parseFloat(raw) || 0;
+      r = Math.min(r, min / 2);
+      const bezel = Math.min(24, Math.max(8, min * 0.42));
+      const url = makeDisplacementMap(Math.round(w), Math.round(h), r, bezel);
+      rec.img.setAttribute("width", w);
+      rec.img.setAttribute("height", h);
+      rec.img.setAttribute("href", url);
+      rec.img.setAttributeNS(XLINK, "xlink:href", url);
+      rec.disp.setAttribute("scale", String(Math.round(bezel * 2.5)));
+      el.classList.add("is-refracting");
+    };
+
+    const queue = new Set();
+    let raf = 0;
+    const ro = new ResizeObserver((entries) => {
+      entries.forEach((en) => queue.add(en.target));
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; queue.forEach(refract); queue.clear(); });
+    });
+    document.querySelectorAll(".glass").forEach((el) => ro.observe(el));
+  }
+})();
+</script>
