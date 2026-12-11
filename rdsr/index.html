@@ -1,12 +1,13 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Flat listing card</title>
-<meta name="claude:search" content="A phone-style real estate listing page for a flat, branded Realesate. Switch between Buy and Rent to see the price, open the room photo full screen, read the address with copy and map buttons, and use a bottom dock with a slide-to-call knob, WhatsApp and Instagram. Controls use frosted liquid-glass refraction. Resembles a link-in-bio or app home screen.">
+<meta name="claude:search" content="A phone-style real estate app screen for a brand called Realesate. Scroll a feed of flat photos with address bars, switch between Buy and Rent, search by area, open a filter sheet for bedrooms, budget and furnishing, tap a flat to see its details, and use a bottom dock with a slide-to-call knob, WhatsApp and Instagram. Controls use frosted liquid-glass refraction.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
   /* Layout: a white phone-sized card on a dark stage.
-     Fixed header and Buy/Rent row on top, a scrolling listing in the middle,
-     and a floating liquid-glass dock (slide to call, WhatsApp, Instagram) pinned to the bottom. */
+     Header, Buy/Rent and search/filter row stay on top, a scrolling feed of flats fills the middle,
+     a floating liquid-glass dock (slide to call, WhatsApp, Instagram) is pinned to the bottom.
+     Details and filters open as sheets inside the card. */
   :root {
     --stage: #1f1f1f;
     --card: #ffffff;
@@ -17,6 +18,7 @@
     --call: #00b800;
     --wa: #25d366;
     --focus: #2563eb;
+    --dot: #e5484d;
     --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --dock: 76px;
     color-scheme: light;
@@ -69,6 +71,7 @@
     gap: 10px;
     height: 54px;
     margin: 14px 22px 0;
+    flex: none;
   }
 
   /* ---------- Liquid glass ---------- */
@@ -100,7 +103,7 @@
     backdrop-filter: var(--lg-filter) blur(1px) saturate(160%);
   }
 
-  /* glass lying on the photo keeps the neutral recipe */
+  /* glass lying on a photo keeps the neutral recipe */
   .glass.on-photo {
     color: #fff;
     background: rgb(255 255 255 / 0.10);
@@ -129,29 +132,91 @@
   }
   .tag[aria-pressed="true"].mode::before { background: radial-gradient(120% 70% at 25% 0%, rgb(255 255 255 / 0.28), transparent 55%); }
   .tag svg { display: block; }
-  .tag.save[aria-pressed="true"] svg path { fill: #e5484d; stroke: #e5484d; }
+  .tag[data-active="true"]::after {
+    content: "";
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--dot);
+    box-shadow: 0 0 0 2px #fff;
+  }
 
-  /* ---------- Scrolling listing ---------- */
+  /* ---------- Search bar ---------- */
+  .searchwrap {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.32s ease;
+    margin-inline: 22px;
+    flex: none;
+  }
+  .searchwrap.open { grid-template-rows: 1fr; }
+  .searchwrap > div { overflow: hidden; min-height: 0; padding-inline: 2px; }
+  .searchbox {
+    margin-top: 14px;
+    margin-bottom: 14px;
+    height: 52px;
+    border-radius: 26px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-inline: 18px 8px;
+  }
+  .searchbox:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .searchbox input {
+    flex: 1;
+    min-width: 0;
+    background: none;
+    border: 0;
+    outline: 0;
+    font: inherit;
+    font-size: 17px;
+    color: var(--ink);
+  }
+  .searchbox input::placeholder { color: #4b5058; opacity: 0.75; }
+  .searchbox input::-webkit-search-cancel-button { display: none; }
+  .clear-q { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; }
+  .clear-q[hidden] { display: none; }
+
+  /* ---------- Scrolling feed ---------- */
   .scroll {
     position: relative;
     flex: 1;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 14px 22px 160px;
+    padding: 16px 22px 160px;
     scrollbar-width: none;
     scroll-behavior: smooth;
   }
   .scroll::-webkit-scrollbar { display: none; }
 
-  .hero {
+  .cards { display: flex; flex-direction: column; gap: 18px; }
+
+  .listing {
     position: relative;
+    flex: none;
+    display: block;
+    width: 100%;
     aspect-ratio: 368 / 276;
     border-radius: 34px;
     overflow: hidden;
     background: #6d6d6d url("room.jpg") center / cover no-repeat;
+    text-align: left;
+    color: #fff;
+    transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1);
   }
-  .hero-photo { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; cursor: zoom-in; }
+  .listing::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 55%;
+    background: linear-gradient(transparent, rgb(0 0 0 / 0.38));
+  }
+  .listing:active { transform: scale(0.985); }
+
   .caption {
     position: absolute;
     left: 5.4%;
@@ -159,30 +224,29 @@
     bottom: 12px;
     height: 70px;
     border-radius: 35px;
-    padding-inline: 34px 26px;
+    padding-inline: 30px 22px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    font-size: 22px;
-    font-weight: 400;
-    text-align: left;
     text-shadow: 0 1px 8px rgb(0 0 0 / 0.35);
-    transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1);
   }
-  .caption:active { transform: scale(0.97); }
+  .caption .t { display: grid; gap: 1px; min-width: 0; }
+  .caption .t b { font-size: 20px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .caption .t small { font-size: 14px; opacity: 0.9; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .caption svg { flex: none; display: block; }
 
-  section.block { margin-top: 22px; }
+  .resultbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 4px 14px; color: var(--muted); font-size: 14px; }
+  .resultbar button { text-decoration: underline; text-underline-offset: 3px; font-weight: 600; color: var(--ink); }
+  .resultbar[hidden] { display: none; }
+
+  .empty { text-align: center; padding: 48px 12px; color: var(--muted); }
+  .empty strong { display: block; color: var(--ink); font-size: 18px; margin-bottom: 4px; }
+  .empty .btn { margin-top: 16px; }
+
+  /* ---------- Shared content styles ---------- */
   .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0; }
 
-  .price { display: grid; gap: 2px; margin-top: 20px; }
-  .price strong { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.15; }
-  .price span.note { color: var(--muted); font-size: 15px; }
-  .blurb { margin: 12px 0 0; color: #30343c; max-width: 62ch; }
-
-  .panel { background: var(--panel); border-radius: 26px; padding: 18px; }
-  .addr { margin: 8px 0 0; font-size: 18px; font-weight: 500; line-height: 1.4; font-style: normal; }
-  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
   .btn {
     height: 44px; padding-inline: 20px; border-radius: 999px;
     display: inline-flex; align-items: center; justify-content: center;
@@ -193,15 +257,116 @@
   .btn.solid { background: var(--ink); color: #fff; }
   .btn.line { background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
 
+  /* ---------- Sheets ---------- */
+  .scrim {
+    position: absolute;
+    inset: 0;
+    background: rgb(10 12 18 / 0.45);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s ease, visibility 0.3s;
+    z-index: 3;
+  }
+  .scrim.open { opacity: 1; visibility: visible; }
+  #scrimFilter { z-index: 9; }
+
+  .sheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: #fff;
+    border-radius: 30px 30px 0 0;
+    box-shadow: 0 -12px 40px rgb(0 0 0 / 0.18);
+    transform: translateY(105%);
+    visibility: hidden;
+    transition: transform 0.42s cubic-bezier(0.2, 0.9, 0.25, 1), visibility 0.42s;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .sheet::-webkit-scrollbar { display: none; }
+  .sheet.open { transform: none; visibility: visible; }
+  .sheet.detail { top: 64px; z-index: 4; padding: 0 22px 170px; }
+  .sheet.filter { z-index: 10; max-height: 86%; padding: 0 22px 24px; }
+
+  .sheet-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 0 12px;
+  }
+  .sheet-head h2 { margin: 0; font-size: 21px; font-weight: 600; letter-spacing: -0.01em; min-width: 0; }
+  .x { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--panel); display: grid; place-items: center; }
+
+  .d-hero {
+    position: relative;
+    aspect-ratio: 368 / 276;
+    border-radius: 30px;
+    overflow: hidden;
+    background: #6d6d6d url("room.jpg") center / cover no-repeat;
+  }
+  .d-hero-btn { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; cursor: zoom-in; }
+  .d-view {
+    position: absolute;
+    left: 14px;
+    bottom: 14px;
+    height: 44px;
+    padding-inline: 18px 16px;
+    border-radius: 22px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 500;
+    pointer-events: none;
+  }
+
+  .price { display: grid; gap: 2px; margin-top: 20px; }
+  .price strong { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .price span.note { color: var(--muted); font-size: 15px; }
+  .blurb { margin: 12px 0 0; color: #30343c; max-width: 62ch; }
+
+  section.block { margin-top: 22px; }
+  .panel { background: var(--panel); border-radius: 26px; padding: 18px; }
+  .addr { margin: 8px 0 0; font-size: 18px; font-weight: 500; line-height: 1.4; font-style: normal; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+
   .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 12px 0 0; }
   .facts div { background: var(--panel); border-radius: 22px; padding: 14px 16px; min-width: 0; }
   .facts dt { color: var(--muted); font-size: 13px; }
-  .facts dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .facts dd { margin: 2px 0 0; font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
   .chips li { border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; font-size: 14px; }
 
   .foot { margin: 26px 0 0; color: var(--muted); font-size: 13px; }
+
+  /* filter sheet */
+  .fgroup { margin-top: 18px; }
+  .fchips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .fchip {
+    height: 42px;
+    padding-inline: 18px;
+    border-radius: 999px;
+    background: #fff;
+    box-shadow: inset 0 0 0 1px var(--line);
+    font-size: 15px;
+    font-weight: 500;
+    transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  .fchip:active { transform: scale(0.94); }
+  .fchip[aria-pressed="true"] { background: var(--ink); color: #fff; box-shadow: none; }
+  .frow { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .fval { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #maxPrice { width: 100%; margin: 14px 0 0; accent-color: var(--ink); }
+  .ffoot { display: flex; gap: 10px; margin-top: 26px; }
+  .ffoot .btn { flex: 1; min-width: 0; height: 50px; }
 
   /* ---------- Dock ---------- */
   .dock {
@@ -321,7 +486,7 @@
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.25s ease, transform 0.25s ease;
-    z-index: 8;
+    z-index: 12;
     text-align: center;
   }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
@@ -358,17 +523,20 @@
     :root { --dock: 62px; }
     .top { padding-inline: 16px; }
     .tags { margin-inline: 16px; }
+    .searchwrap { margin-inline: 16px; }
     .scroll { padding-inline: 16px; }
+    .sheet.detail, .sheet.filter { padding-inline: 16px; }
     .name { font-size: 23px; }
     .logo { width: 68px; height: 68px; font-size: 19px; }
     .dock { left: 10px; right: 10px; gap: 10px; padding: 10px; }
     .call-label { font-size: 13px; left: calc(var(--dock) - 4px); right: 8px; }
+    .caption { padding-inline: 22px 16px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .scroll { scroll-behavior: auto; }
     .call-label { animation: none; }
-    .tag, .caption, .btn, .app, .knob, .toast { transition: none; }
+    .tag, .listing, .btn, .app, .knob, .toast, .fchip, .sheet, .scrim, .searchwrap { transition: none; }
     .app:hover { transform: none; }
   }
 </style>
@@ -376,7 +544,7 @@
 <svg id="lg-defs" width="0" height="0" aria-hidden="true" style="position:absolute"></svg>
 
 <main class="stage">
-  <section class="card" id="app" aria-label="Flat listing">
+  <section class="card" id="app" aria-label="Flat listings">
 
     <header class="top">
       <!-- Swap the "logo" circle for an <img> when the real logo is ready -->
@@ -389,61 +557,128 @@
     <div class="tags">
       <button class="tag glass mode" id="modeBuy" type="button" aria-pressed="true">Buy</button>
       <button class="tag glass mode" id="modeRent" type="button" aria-pressed="false">Rent</button>
-      <button class="tag glass round save" id="save" type="button" aria-pressed="false" aria-label="Save this listing">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+      <button class="tag glass round" id="searchBtn" type="button" aria-label="Search" aria-expanded="false" aria-controls="searchWrap">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
       </button>
-      <button class="tag glass round" id="share" type="button" aria-label="Copy link to this listing">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/></svg>
+      <button class="tag glass round" id="filterBtn" type="button" aria-label="Filters" aria-haspopup="dialog">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg>
       </button>
     </div>
 
+    <div class="searchwrap" id="searchWrap" inert>
+      <div>
+        <div class="searchbox glass">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="flex:none"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+          <input id="q" type="search" placeholder="Search by building or area" aria-label="Search by building or area" autocomplete="off" enterkeyhint="search">
+          <button class="clear-q" id="clearQ" type="button" aria-label="Clear search" hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
     <div class="scroll" id="scroll">
-      <div class="hero">
-        <button class="hero-photo" id="openPhoto" type="button" aria-label="View the room photo full screen"></button>
-        <button class="caption glass on-photo" id="toAddress" type="button">
-          <span>Adresse</span>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      <div class="resultbar" id="resultBar" hidden>
+        <span id="resultText"></span>
+        <button type="button" id="clearAll">Clear all</button>
+      </div>
+      <div class="cards" id="cards"></div>
+      <div class="empty" id="empty" hidden>
+        <strong>No flats match</strong>
+        Try a different area or loosen the filters.
+        <div><button class="btn solid" type="button" id="emptyClear">Clear all</button></div>
+      </div>
+    </div>
+
+    <!-- Details sheet: opens when a flat is tapped -->
+    <div class="scrim" id="scrimDetail"></div>
+    <section class="sheet detail" id="detailSheet" role="dialog" aria-modal="true" aria-labelledby="dTitle" aria-hidden="true" inert>
+      <div class="sheet-head">
+        <h2 id="dTitle">Flat</h2>
+        <button class="x" id="dClose" type="button" aria-label="Close details">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </div>
-
-      <!-- Sample listing details: replace with the real flat -->
-      <div class="price" aria-live="polite">
-        <p class="eyebrow" id="priceLabel">Price</p>
-        <strong id="priceValue">₹1.35 Cr</strong>
-        <span class="note" id="priceNote">Ready to move · Negotiable</span>
+      <div class="d-hero" role="img" aria-label="Bright empty living room with a balcony window and tiled floor">
+        <button class="d-hero-btn" id="openPhoto" type="button" aria-label="View the room photo full screen"></button>
+        <span class="d-view glass on-photo">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+          View photo
+        </span>
       </div>
-      <p class="blurb">A bright, unfurnished 3 BHK on a high floor, with a wide living room, a balcony window and clean tiled floors throughout.</p>
 
-      <section class="block" id="address" aria-labelledby="addrHead">
+      <div class="price" aria-live="polite">
+        <p class="eyebrow" id="dPriceLabel">Price</p>
+        <strong id="dPrice"></strong>
+        <span class="note" id="dNote"></span>
+      </div>
+      <p class="blurb" id="dBlurb"></p>
+
+      <section class="block" aria-labelledby="addrHead">
         <div class="panel">
-          <h2 class="eyebrow" id="addrHead">Adresse</h2>
-          <address class="addr" id="addrText">Flat 1204, Sky Residency<br>Sector 9, Main Road<br>City 000000</address>
+          <h3 class="eyebrow" id="addrHead">Adresse</h3>
+          <address class="addr" id="addrText"></address>
           <div class="actions">
             <button class="btn line" id="copyAddr" type="button">Copy address</button>
             <a class="btn solid" id="mapLink" href="https://www.google.com/maps" target="_blank" rel="noopener">Open in Maps</a>
+            <button class="btn line" id="copyLink" type="button">Copy link</button>
           </div>
         </div>
       </section>
 
       <section class="block" aria-labelledby="factsHead">
-        <h2 class="eyebrow" id="factsHead">The flat</h2>
-        <dl class="facts">
-          <div><dt>Bedrooms</dt><dd>3</dd></div>
-          <div><dt>Bathrooms</dt><dd>3</dd></div>
-          <div><dt>Area</dt><dd>1,850 sq ft</dd></div>
-          <div><dt>Floor</dt><dd>12 of 18</dd></div>
-        </dl>
-        <ul class="chips" aria-label="Features">
-          <li>Balcony</li>
-          <li>Two lifts</li>
-          <li>Covered parking</li>
-          <li>Tiled flooring</li>
-          <li>24×7 security</li>
-        </ul>
+        <h3 class="eyebrow" id="factsHead">The flat</h3>
+        <dl class="facts" id="dFacts"></dl>
+        <ul class="chips" id="dChips" aria-label="Features"></ul>
       </section>
 
       <p class="foot">Listed by Realesate. Prices and details are samples until you replace them.</p>
-    </div>
+    </section>
+
+    <!-- Filter sheet -->
+    <div class="scrim" id="scrimFilter"></div>
+    <section class="sheet filter" id="filterSheet" role="dialog" aria-modal="true" aria-labelledby="fHead" aria-hidden="true" inert>
+      <div class="sheet-head">
+        <h2 id="fHead">Filters</h2>
+        <button class="x" id="fClose" type="button" aria-label="Close filters">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+
+      <div class="fgroup">
+        <p class="eyebrow" id="bedsLabel">Bedrooms</p>
+        <div class="fchips" role="group" aria-labelledby="bedsLabel" id="bedsChips">
+          <button class="fchip" type="button" data-beds="0" aria-pressed="true">Any</button>
+          <button class="fchip" type="button" data-beds="1" aria-pressed="false">1</button>
+          <button class="fchip" type="button" data-beds="2" aria-pressed="false">2</button>
+          <button class="fchip" type="button" data-beds="3" aria-pressed="false">3</button>
+          <button class="fchip" type="button" data-beds="4" aria-pressed="false">4+</button>
+        </div>
+      </div>
+
+      <div class="fgroup">
+        <div class="frow">
+          <label class="eyebrow" for="maxPrice" id="priceCap">Budget</label>
+          <span class="fval" id="fVal">Any</span>
+        </div>
+        <input id="maxPrice" type="range" min="0" max="100" step="1" value="100">
+      </div>
+
+      <div class="fgroup">
+        <p class="eyebrow" id="furnLabel">Furnishing</p>
+        <div class="fchips" role="group" aria-labelledby="furnLabel" id="furnChips">
+          <button class="fchip" type="button" data-furn="any" aria-pressed="true">Any</button>
+          <button class="fchip" type="button" data-furn="Furnished" aria-pressed="false">Furnished</button>
+          <button class="fchip" type="button" data-furn="Semi-furnished" aria-pressed="false">Semi-furnished</button>
+          <button class="fchip" type="button" data-furn="Unfurnished" aria-pressed="false">Unfurnished</button>
+        </div>
+      </div>
+
+      <div class="ffoot">
+        <button class="btn line" id="fReset" type="button">Reset</button>
+        <button class="btn solid" id="fApply" type="button">Show homes</button>
+      </div>
+    </section>
 
     <nav class="dock glass" aria-label="Contact">
       <div class="track" id="track">
@@ -478,7 +713,7 @@
   </button>
   <div class="lb-frame">
     <div class="lb-img" role="img" aria-label="Bright empty living room with a balcony window and tiled floor"></div>
-    <p class="lb-cap">Living room, 12th floor</p>
+    <p class="lb-cap" id="lbCap">Living room</p>
   </div>
 </div>
 
@@ -489,18 +724,61 @@
     phone: "+919000000000",          // used for the call link
     phoneLabel: "+91 90000 00000",   // shown after the slide completes
     whatsapp: "919000000000",        // digits only, with country code
-    instagram: "https://www.instagram.com/",
-    modes: {
-      buy:  { label: "Price", value: "₹1.35 Cr",  note: "Ready to move · Negotiable" },
-      rent: { label: "Rent",  value: "₹38,000",   note: "per month · 2 months deposit" }
-    }
+    instagram: "https://www.instagram.com/"
+  };
+
+  /* Sample listings. Replace with real flats; every flat uses room.jpg until you add its own photo. */
+  const LISTINGS = [
+    { id: 1, type: "buy",  short: "Sky Residency, Sector 9", addr: ["Flat 1204, Sky Residency", "Sector 9, Main Road", "City 000000"],
+      bhk: 3, baths: 3, sqft: 1850, floor: "12 of 18", furnishing: "Unfurnished", price: 13500000, avail: "Now",
+      note: "Ready to move · Negotiable",
+      blurb: "A bright, unfurnished 3 BHK on a high floor, with a wide living room, a balcony window and clean tiled floors throughout.",
+      features: ["Balcony", "Two lifts", "Covered parking", "Tiled flooring", "24×7 security"] },
+    { id: 2, type: "buy",  short: "Green Park Towers, Sector 14", addr: ["Flat 604, Green Park Towers", "Sector 14, Park Road", "City 000000"],
+      bhk: 2, baths: 2, sqft: 1200, floor: "6 of 14", furnishing: "Semi-furnished", price: 8200000, avail: "Now",
+      note: "Ready to move",
+      blurb: "A compact 2 BHK with a sunny balcony, a modular kitchen and a quiet inner-court view.",
+      features: ["Balcony", "Modular kitchen", "Gym", "Covered parking"] },
+    { id: 3, type: "buy",  short: "Lakeview Heights, Ring Road", addr: ["Flat 1502, Lakeview Heights", "Ring Road", "City 000000"],
+      bhk: 4, baths: 4, sqft: 2600, floor: "15 of 22", furnishing: "Unfurnished", price: 24000000, avail: "In 6 months",
+      note: "Possession in 6 months",
+      blurb: "A spacious 4 BHK with corner views, two balconies and a separate servant room.",
+      features: ["Two balconies", "Servant room", "Clubhouse", "Swimming pool", "24×7 security"] },
+    { id: 4, type: "rent", short: "Maple Court, Sector 5", addr: ["Flat 302, Maple Court", "Sector 5, Garden Lane", "City 000000"],
+      bhk: 2, baths: 2, sqft: 1150, floor: "3 of 9", furnishing: "Semi-furnished", price: 28000, avail: "Now",
+      note: "per month · 2 months deposit",
+      blurb: "A well-kept 2 BHK close to markets and schools, with wardrobes and a fitted kitchen.",
+      features: ["Wardrobes", "Fitted kitchen", "Lift", "Parking"] },
+    { id: 5, type: "rent", short: "Sky Residency, Sector 9", addr: ["Flat 804, Sky Residency", "Sector 9, Main Road", "City 000000"],
+      bhk: 3, baths: 3, sqft: 1850, floor: "8 of 18", furnishing: "Unfurnished", price: 38000, avail: "Now",
+      note: "per month · 2 months deposit",
+      blurb: "A wide, airy 3 BHK in the same tower, ready to move in with a long lease.",
+      features: ["Balcony", "Two lifts", "Covered parking", "24×7 security"] },
+    { id: 6, type: "rent", short: "Orchid Enclave, Main Road", addr: ["Flat 210, Orchid Enclave", "Main Road", "City 000000"],
+      bhk: 1, baths: 1, sqft: 720, floor: "2 of 7", furnishing: "Furnished", price: 16500, avail: "Now",
+      note: "per month · 1 month deposit",
+      blurb: "A furnished 1 BHK for a single tenant or a couple, with a bed, a sofa and an AC in the bedroom.",
+      features: ["Furnished", "AC", "Lift", "Power backup"] }
+  ];
+
+  const RANGES = {
+    buy:  { min: 2000000, max: 30000000, step: 500000 },
+    rent: { min: 10000,   max: 60000,    step: 1000 }
   };
 
   const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  /* ===== Toast ===== */
+  function money(n) {
+    if (n >= 1e7) return "₹" + +(n / 1e7).toFixed(2) + " Cr";
+    if (n >= 1e5) return "₹" + +(n / 1e5).toFixed(1) + " L";
+    return "₹" + n.toLocaleString("en-IN");
+  }
+  const priceText = (l) => l.type === "rent" ? money(l.price) + " / month" : money(l.price);
+
+  /* ===== Toast and copy ===== */
   const toastEl = $("#toast");
   let toastTimer;
   function toast(msg) {
@@ -527,58 +805,223 @@
     }
   }
 
-  /* ===== Header, scrolling ===== */
+  /* ===== State ===== */
+  const state = { mode: "buy", q: "", beds: 0, furn: "any", max: { buy: null, rent: null } };
+  let current = null;       // listing open in the details sheet
   const scroller = $("#scroll");
-  $("#brand").addEventListener("click", () => scroller.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" }));
-  $("#toAddress").addEventListener("click", () => {
-    scroller.scrollTo({ top: $("#address").offsetTop - 12, behavior: reduceMotion ? "auto" : "smooth" });
+  const scrollTop = () => scroller.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+
+  /* ===== Feed ===== */
+  const cardsEl = $("#cards");
+  const chevron = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  const cards = LISTINGS.map((l) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "listing";
+    b.setAttribute("aria-label", l.short + ", " + l.bhk + " BHK, " + priceText(l) + ". Open details");
+    b.innerHTML = '<span class="caption glass on-photo"><span class="t"><b></b><small></small></span>' + chevron + "</span>";
+    $("b", b).textContent = l.short;
+    $("small", b).textContent = l.bhk + " BHK · " + priceText(l);
+    b.addEventListener("click", () => openDetail(l));
+    cardsEl.append(b);
+    return { el: b, l };
   });
+
+  /* ===== Filtering ===== */
+  const searchBtn = $("#searchBtn"), filterBtn = $("#filterBtn");
+  const q = $("#q"), clearQ = $("#clearQ");
+  const resultBar = $("#resultBar"), emptyEl = $("#empty");
+  const range = $("#maxPrice"), fVal = $("#fVal");
+
+  function matches(l) {
+    if (state.beds) {
+      if (state.beds >= 4 ? l.bhk < 4 : l.bhk !== state.beds) return false;
+    }
+    if (state.furn !== "any" && l.furnishing !== state.furn) return false;
+    const cap = state.max[l.type];
+    if (cap != null && l.price > cap) return false;
+    if (state.q) {
+      const hay = (l.short + " " + l.addr.join(" ") + " " + l.bhk + " bhk " + l.furnishing).toLowerCase();
+      if (!state.q.toLowerCase().split(/\s+/).every((t) => hay.includes(t))) return false;
+    }
+    return true;
+  }
+  function applyFilters() {
+    let shown = 0, total = 0;
+    for (const c of cards) {
+      const inMode = c.l.type === state.mode;
+      if (inMode) total++;
+      const ok = inMode && matches(c.l);
+      c.el.hidden = !ok;
+      if (ok) shown++;
+    }
+    const filtersOn = !!state.beds || state.furn !== "any" || state.max[state.mode] != null;
+    const active = filtersOn || !!state.q;
+    resultBar.hidden = !active;
+    $("#resultText").textContent = shown + " of " + total + (state.mode === "buy" ? " homes for sale" : " rentals");
+    emptyEl.hidden = shown > 0;
+    filterBtn.dataset.active = String(filtersOn);
+    searchBtn.dataset.active = String(!!state.q && !searchOpen);
+    clearQ.hidden = !state.q;
+    $("#fApply").textContent = shown === 1 ? "Show 1 home" : "Show " + shown + " homes";
+  }
+  function syncFilterUI() {
+    $$("#bedsChips .fchip").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.beds === state.beds)));
+    $$("#furnChips .fchip").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.furn === state.furn)));
+    const r = RANGES[state.mode];
+    range.min = r.min; range.max = r.max; range.step = r.step;
+    const cap = state.max[state.mode];
+    range.value = cap == null ? r.max : cap;
+    $("#priceCap").textContent = state.mode === "buy" ? "Budget" : "Monthly rent";
+    fVal.textContent = cap == null ? "Any" : "Up to " + money(cap) + (state.mode === "rent" ? " / month" : "");
+  }
+  function resetFilters() {
+    state.q = ""; q.value = ""; state.beds = 0; state.furn = "any"; state.max = { buy: null, rent: null };
+    syncFilterUI(); applyFilters();
+  }
 
   /* ===== Buy / Rent ===== */
   const modeBtns = { buy: $("#modeBuy"), rent: $("#modeRent") };
-  const addrText = $("#addrText");
-  const addressPlain = () => addrText.innerText.replace(/\s*\n\s*/g, ", ").trim();
-  let mode = "buy";
   function setMode(next) {
-    mode = next;
-    const m = CONFIG.modes[mode];
-    $("#priceLabel").textContent = m.label;
-    $("#priceValue").textContent = m.value;
-    $("#priceNote").textContent = m.note;
-    for (const k in modeBtns) modeBtns[k].setAttribute("aria-pressed", String(k === mode));
-    const msg = "Hi, I am interested to " + (mode === "buy" ? "buy" : "rent") + " the flat at " + addressPlain() + ".";
-    $("#waLink").href = "https://wa.me/" + CONFIG.whatsapp + "?text=" + encodeURIComponent(msg);
+    state.mode = next;
+    for (const k in modeBtns) modeBtns[k].setAttribute("aria-pressed", String(k === next));
+    syncFilterUI(); applyFilters();
+    scroller.scrollTo({ top: 0, behavior: "auto" });
   }
   modeBtns.buy.addEventListener("click", () => setMode("buy"));
   modeBtns.rent.addEventListener("click", () => setMode("rent"));
-  $(".app.ig").href = CONFIG.instagram;
-  $("#mapLink").href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(addressPlain());
-  $("#callNumber").href = "tel:" + CONFIG.phone;
-  $("#callNumber").textContent = CONFIG.phoneLabel;
-  setMode("buy");
 
-  /* ===== Save, copy link, copy address ===== */
-  const saveBtn = $("#save");
-  const KEY = "realesate-saved";
-  try { if (localStorage.getItem(KEY) === "1") saveBtn.setAttribute("aria-pressed", "true"); } catch (e) {}
-  saveBtn.addEventListener("click", () => {
-    const on = saveBtn.getAttribute("aria-pressed") !== "true";
-    saveBtn.setAttribute("aria-pressed", String(on));
-    try { localStorage.setItem(KEY, on ? "1" : "0"); } catch (e) {}
-    toast(on ? "Saved to your shortlist" : "Removed from your shortlist");
-  });
-  $("#share").addEventListener("click", () => copyText(location.href.split("#")[0], null, "Link copied"));
+  /* ===== Search ===== */
+  const searchWrap = $("#searchWrap");
+  let searchOpen = false;
+  function toggleSearch(on) {
+    searchOpen = on;
+    searchWrap.classList.toggle("open", on);
+    searchWrap.inert = !on;
+    searchBtn.setAttribute("aria-expanded", String(on));
+    if (on) setTimeout(() => q.focus(), reduceMotion ? 0 : 150);
+    applyFilters();
+  }
+  searchBtn.addEventListener("click", () => toggleSearch(!searchOpen));
+  q.addEventListener("input", () => { state.q = q.value.trim(); applyFilters(); });
+  q.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); q.blur(); } });
+  clearQ.addEventListener("click", () => { q.value = ""; state.q = ""; applyFilters(); q.focus(); });
+  $("#clearAll").addEventListener("click", resetFilters);
+  $("#emptyClear").addEventListener("click", resetFilters);
+
+  /* ===== Sheets ===== */
+  const sheets = {
+    detail: { sheet: $("#detailSheet"), scrim: $("#scrimDetail"), open: false, from: null },
+    filter: { sheet: $("#filterSheet"), scrim: $("#scrimFilter"), open: false, from: null }
+  };
+  function setSheet(name, on, focusEl) {
+    const s = sheets[name];
+    if (s.open === on) return;
+    s.open = on;
+    if (on) s.from = document.activeElement;
+    s.sheet.classList.toggle("open", on);
+    s.scrim.classList.toggle("open", on);
+    s.sheet.inert = !on;
+    s.sheet.setAttribute("aria-hidden", String(!on));
+    if (on) { setTimeout(() => focusEl && focusEl.focus(), reduceMotion ? 0 : 60); }
+    else if (s.from && s.from.isConnected) { s.from.focus({ preventScroll: true }); }
+  }
+
+  /* details */
+  const addrText = $("#addrText");
+  const addressPlain = () => current ? current.addr.join(", ") : "";
+  function updateWa() {
+    const msg = current
+      ? "Hi, I am interested to " + (current.type === "buy" ? "buy" : "rent") + " the flat at " + addressPlain() + "."
+      : "Hi, I am interested in your listings.";
+    $("#waLink").href = "https://wa.me/" + CONFIG.whatsapp + "?text=" + encodeURIComponent(msg);
+  }
+  function openDetail(l) {
+    current = l;
+    $("#dTitle").textContent = l.short;
+    $("#dPriceLabel").textContent = l.type === "buy" ? "Price" : "Rent";
+    $("#dPrice").textContent = money(l.price);
+    $("#dNote").textContent = l.note;
+    $("#dBlurb").textContent = l.blurb;
+    addrText.textContent = "";
+    l.addr.forEach((line, i) => { if (i) addrText.append(document.createElement("br")); addrText.append(line); });
+    $("#mapLink").href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(addressPlain());
+    const facts = [["Bedrooms", l.bhk], ["Bathrooms", l.baths], ["Area", l.sqft.toLocaleString("en-IN") + " sq ft"], ["Floor", l.floor], ["Furnishing", l.furnishing], ["Available", l.avail]];
+    const dl = $("#dFacts");
+    dl.textContent = "";
+    facts.forEach(([k, v]) => {
+      const d = document.createElement("div");
+      const dt = document.createElement("dt"); dt.textContent = k;
+      const dd = document.createElement("dd"); dd.textContent = v;
+      d.append(dt, dd); dl.append(d);
+    });
+    const ul = $("#dChips");
+    ul.textContent = "";
+    l.features.forEach((f) => { const li = document.createElement("li"); li.textContent = f; ul.append(li); });
+    $("#lbCap").textContent = l.short + ", living room";
+    sheets.detail.sheet.scrollTop = 0;
+    updateWa();
+    setSheet("detail", true, $("#dClose"));
+  }
+  function closeDetail() { setSheet("detail", false); current = null; updateWa(); }
+  $("#dClose").addEventListener("click", closeDetail);
+  sheets.detail.scrim.addEventListener("click", closeDetail);
   $("#copyAddr").addEventListener("click", () => copyText(addressPlain(), addrText, "Address copied"));
+  $("#copyLink").addEventListener("click", () => copyText(location.href.split("#")[0], null, "Link copied"));
 
-  /* ===== Photo viewer ===== */
+  /* filters */
+  function openFilter() { syncFilterUI(); applyFilters(); setSheet("filter", true, $("#fClose")); }
+  function closeFilter() { setSheet("filter", false); }
+  filterBtn.addEventListener("click", openFilter);
+  $("#fClose").addEventListener("click", closeFilter);
+  $("#fApply").addEventListener("click", () => { closeFilter(); scroller.scrollTo({ top: 0, behavior: "auto" }); });
+  sheets.filter.scrim.addEventListener("click", closeFilter);
+  $("#fReset").addEventListener("click", resetFilters);
+  $("#bedsChips").addEventListener("click", (e) => {
+    const b = e.target.closest(".fchip"); if (!b) return;
+    state.beds = +b.dataset.beds; syncFilterUI(); applyFilters();
+  });
+  $("#furnChips").addEventListener("click", (e) => {
+    const b = e.target.closest(".fchip"); if (!b) return;
+    state.furn = b.dataset.furn; syncFilterUI(); applyFilters();
+  });
+  range.addEventListener("input", () => {
+    const r = RANGES[state.mode], v = +range.value;
+    state.max[state.mode] = v >= r.max ? null : v;
+    syncFilterUI(); applyFilters();
+  });
+
+  /* header */
+  $("#brand").addEventListener("click", () => {
+    if (sheets.filter.open) closeFilter();
+    if (sheets.detail.open) closeDetail();
+    scrollTop();
+  });
+
+  /* photo viewer */
   const lb = $("#lightbox");
-  const openBtn = $("#openPhoto");
-  function openLb() { lb.hidden = false; $("#lbClose").focus(); }
-  function closeLb() { lb.hidden = true; openBtn.focus(); }
-  openBtn.addEventListener("click", openLb);
+  let lbFrom = null;
+  function openLb() { lbFrom = document.activeElement; lb.hidden = false; $("#lbClose").focus(); }
+  function closeLb() { lb.hidden = true; if (lbFrom && lbFrom.isConnected) lbFrom.focus({ preventScroll: true }); }
+  $("#openPhoto").addEventListener("click", openLb);
   $("#lbClose").addEventListener("click", closeLb);
   lb.addEventListener("click", (e) => { if (e.target === lb) closeLb(); });
-  addEventListener("keydown", (e) => { if (e.key === "Escape" && !lb.hidden) closeLb(); });
+
+  addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!lb.hidden) closeLb();
+    else if (sheets.filter.open) closeFilter();
+    else if (sheets.detail.open) closeDetail();
+    else if (searchOpen) toggleSearch(false);
+  });
+
+  /* contact links */
+  $(".app.ig").href = CONFIG.instagram;
+  $("#callNumber").href = "tel:" + CONFIG.phone;
+  $("#callNumber").textContent = CONFIG.phoneLabel;
+  updateWa();
+  syncFilterUI();
+  applyFilters();
 
   /* ===== Slide to call ===== */
   const track = $("#track"), knob = $("#knob");
@@ -744,7 +1187,7 @@
       entries.forEach((en) => queue.add(en.target));
       if (!raf) raf = requestAnimationFrame(() => { raf = 0; queue.forEach(refract); queue.clear(); });
     });
-    document.querySelectorAll(".glass").forEach((el) => ro.observe(el));
+    $$(".glass").forEach((el) => ro.observe(el));
   }
 })();
 </script>
